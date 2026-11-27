@@ -1,0 +1,21 @@
+# frozen_string_literal: true
+
+Rails.application.routes.draw do
+  root to: "home#index"
+
+  resource :settings_location, only: %i[show update], controller: "settings/locations", path: "settings/location"
+
+  resources :imports, only: %i[index new create show] do
+    member do
+      patch :confirm_header
+      patch :update_dialect
+      get :mapping
+      patch :mapping, action: :update_mapping
+    end
+  end
+
+  mount ShopifyApp::Engine, at: "/"
+
+  get "up" => "rails/health#show", as: :rails_health_check
+end
+

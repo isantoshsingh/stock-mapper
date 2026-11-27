@@ -1,0 +1,7 @@
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration
+
+roles = ["frontend", "backend"]
+
+[commands]
+dev = "bin/rails server -b 0.0.0.0 -e development"
+build = "RAILS_ENV=production bin/rails assets:precompile"

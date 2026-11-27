@@ -1,0 +1,19 @@
+<% content_for :page_heading, "Upload CSV" %>
+
+<s-section heading="Supplier inventory file">
+  <s-paragraph>
+    Accepts .csv or .txt. Maximum <%= number_to_human_size(Rails.configuration.x.stock_mapper.max_upload_bytes) %>
+    and <%= number_with_delimiter(Rails.configuration.x.stock_mapper.max_data_rows) %> data rows.
+  </s-paragraph>
+
+  <%= form_with url: imports_path, method: :post, multipart: true, html: { id: "csv-upload-form", data: { controller: "authenticated-upload" } } do %>
+    <s-stack direction="block" gap="base">
+      <label>
+        CSV file
+        <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" required data-authenticated-upload-target="file" />
+      </label>
+      <s-banner tone="critical" hidden data-authenticated-upload-target="error"></s-banner>
+      <s-button type="submit" variant="primary" data-authenticated-upload-target="submit">Upload and detect dialect</s-button>
+    </s-stack>
+  <% end %>
+</s-section>

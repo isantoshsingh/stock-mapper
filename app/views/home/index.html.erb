@@ -1,0 +1,50 @@
+<% content_for :page_heading, "Stock Mapper" %>
+
+<s-section heading="Upload supplier stock, map columns, preview, then apply">
+  <s-paragraph>
+    Format-agnostic CSV inventory updates. Upload a supplier file, confirm SKU and Quantity columns,
+    preview changes, then apply safely. Matching and apply arrive in later gates.
+  </s-paragraph>
+</s-section>
+
+<% unless @location_configured %>
+  <s-banner tone="warning" heading="Choose an inventory location">
+    Apply is blocked until you select a target Shopify location.
+    <s-button href="<%= settings_location_path %>" variant="secondary">Set location</s-button>
+  </s-banner>
+<% else %>
+  <s-banner tone="info" heading="Target location">
+    Using <%= @location_name %>.
+    <s-button href="<%= settings_location_path %>" variant="tertiary">Change</s-button>
+  </s-banner>
+<% end %>
+
+<s-section heading="Get started">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>1. Upload a supplier CSV</s-paragraph>
+    <s-paragraph>2. Confirm column mapping (or reuse a saved template)</s-paragraph>
+    <s-paragraph>3. Preview and apply inventory (coming in Gate B)</s-paragraph>
+    <s-button href="<%= new_import_path %>" variant="primary">Upload CSV</s-button>
+  </s-stack>
+</s-section>
+
+<% if @recent_imports.any? %>
+  <s-section heading="Recent imports">
+    <s-table>
+      <s-table-header-row>
+        <s-table-header>File</s-table-header>
+        <s-table-header>State</s-table-header>
+        <s-table-header>Updated</s-table-header>
+      </s-table-header-row>
+      <% @recent_imports.each do |import| %>
+        <s-table-row>
+          <s-table-cell>
+            <s-link href="<%= import_path(import) %>"><%= import.original_filename %></s-link>
+          </s-table-cell>
+          <s-table-cell><%= import.state %></s-table-cell>
+          <s-table-cell><%= import.updated_at.to_fs(:short) %></s-table-cell>
+        </s-table-row>
+      <% end %>
+    </s-table>
+  </s-section>
+<% end %>

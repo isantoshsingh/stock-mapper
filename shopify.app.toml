@@ -1,0 +1,26 @@
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "1304327a9b5daa7a71bb57945f990f12"
+name = "Stock Mapper"
+application_url = "https://localhost"
+embedded = true
+
+[build]
+include_config_on_deploy = true
+automatically_update_urls_on_dev = true
+
+[access_scopes]
+scopes = "read_products,read_inventory,write_inventory,read_locations"
+
+[auth]
+redirect_urls = [ "https://localhost/auth/shopify/callback" ]
+
+[webhooks]
+api_version = "2026-10"
+
+  # Relative URIs are resolved against the deployed application_url / tunnel host.
+  # Do not commit localhost absolute webhook URLs.
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+  uri = "/webhooks"

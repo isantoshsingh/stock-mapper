@@ -1,0 +1,29 @@
+<% content_for :page_heading, "Inventory location" %>
+
+<s-section heading="Target location for inventory updates">
+  <s-paragraph>
+    Every inventory lookup and write uses one active Shopify location. Fulfillment-service and inactive
+    locations are excluded.
+  </s-paragraph>
+
+  <% if @setting.location_gid.present? %>
+    <s-banner tone="success" heading="Selected">
+      <%= @setting.location_name %> (<%= @setting.location_gid %>)
+    </s-banner>
+  <% end %>
+
+  <%= form_with url: settings_location_path, method: :patch do %>
+    <s-stack direction="block" gap="base">
+      <s-select name="location_gid" label="Location" required>
+        <s-option value="">Select a location</s-option>
+        <% @locations.each do |location| %>
+          <s-option
+            value="<%= location["id"] %>"
+            <%= "selected" if location["id"] == @setting.location_gid %>
+          ><%= location["name"] %></s-option>
+        <% end %>
+      </s-select>
+      <s-button type="submit" variant="primary">Save location</s-button>
+    </s-stack>
+  <% end %>
+</s-section>

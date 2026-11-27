@@ -1,0 +1,9 @@
+one:
+  shopify_domain: test-shop.myshopify.com
+  shopify_token: test-token
+  access_scopes: read_products,read_inventory,write_inventory,read_locations
+
+two:
+  shopify_domain: other-shop.myshopify.com
+  shopify_token: other-token
+  access_scopes: read_products,read_inventory,write_inventory,read_locations

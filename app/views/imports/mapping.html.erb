@@ -1,0 +1,55 @@
+<% content_for :page_heading, "Map columns" %>
+
+<s-section heading="SKU and Quantity">
+  <s-paragraph>
+    Confirm both columns in one step and name this supplier/template so it can be reused when the
+    file fingerprint matches.
+  </s-paragraph>
+
+  <% if @suggestion&.confidence.present? %>
+    <s-banner tone="info" heading="Suggestion (<%= @suggestion.confidence %>)">
+      SKU: <%= @suggestion.sku_column || "none" %>;
+      Quantity: <%= @suggestion.quantity_column || "none" %>
+    </s-banner>
+  <% end %>
+
+  <%= form_with url: mapping_import_path(@import), method: :patch, data: { controller: "authenticated-form" } do %>
+    <s-stack direction="block" gap="base">
+      <label>
+        Supplier / template name
+        <input type="text" name="supplier_name" value="<%= @import.supplier_name %>" required />
+      </label>
+
+      <label>
+        SKU column
+        <select name="sku_column" required>
+          <option value="">Select</option>
+          <% @import.headers.each do |header| %>
+            <option value="<%= header %>" <%= "selected" if header == (@import.sku_column.presence || @suggestion&.sku_column) %>><%= header %></option>
+          <% end %>
+        </select>
+      </label>
+
+      <label>
+        Quantity column
+        <select name="quantity_column" required>
+          <option value="">Select</option>
+          <% @import.headers.each do |header| %>
+            <option value="<%= header %>" <%= "selected" if header == (@import.quantity_column.presence || @suggestion&.quantity_column) %>><%= header %></option>
+          <% end %>
+        </select>
+      </label>
+
+      <label>
+        <input type="checkbox" name="strip_leading_zeros" value="1" <%= "checked" if @import.supplier_mapping&.strip_leading_zeros %> />
+        Remove leading zeros (optional normalization)
+      </label>
+      <label>
+        <input type="checkbox" name="strip_dashes" value="1" <%= "checked" if @import.supplier_mapping&.strip_dashes %> />
+        Remove dashes (optional normalization)
+      </label>
+
+      <s-button type="submit" variant="primary">Save mapping</s-button>
+    </s-stack>
+  <% end %>
+</s-section>

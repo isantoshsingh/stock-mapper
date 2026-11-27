@@ -1,0 +1,11 @@
+{
+  "name": "stock-mapper",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "shopify app dev",
+    "deploy": "shopify app deploy",
+    "info": "shopify app info",
+    "shopify": "shopify"
+  }
+}

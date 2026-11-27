@@ -1,0 +1,24 @@
+<% content_for :page_heading, "Imports" %>
+
+<s-section>
+  <s-button href="<%= new_import_path %>" variant="primary">Upload CSV</s-button>
+</s-section>
+
+<s-section heading="All imports">
+  <s-table>
+    <s-table-header-row>
+      <s-table-header>File</s-table-header>
+      <s-table-header>State</s-table-header>
+      <s-table-header>Supplier</s-table-header>
+      <s-table-header>Created</s-table-header>
+    </s-table-header-row>
+    <% @imports.each do |import| %>
+      <s-table-row>
+        <s-table-cell><s-link href="<%= import_path(import) %>"><%= import.original_filename %></s-link></s-table-cell>
+        <s-table-cell><%= import.state %></s-table-cell>
+        <s-table-cell><%= import.supplier_name %></s-table-cell>
+        <s-table-cell><%= import.created_at.to_fs(:short) %></s-table-cell>
+      </s-table-row>
+    <% end %>
+  </s-table>
+</s-section>
