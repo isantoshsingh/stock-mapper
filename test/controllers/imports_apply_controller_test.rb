@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class ImportsApplyControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @shop = shops(:one)
+    authenticate_as(@shop)
+    @import = @shop.imports.create!(
+      state: "preview_ready",
+      headers: ["SKU", "Quantity"],
+      sku_column: "SKU",
+      quantity_column: "Quantity",
+      encoding: "UTF-8",
+      delimiter: ",",
+      has_header: true,
+      preview_built_at: Time.current,
+      preview_location_gid: "gid://shopify/Location/1",
+      preview_location_name: "Main Warehouse",
+      eligible_count: 1,
+      matched_count: 1
+    )
+  end
+
+  test "apply requires explicit confirmation" do
+    post apply_import_path(@import), headers: auth_headers
+    assert_redirected_to import_path(@import)
+    assert_match(/confirmation/i, flash[:alert])
+    assert_nil @import.reload.apply_confirmed_at
+  end
+
+  test "apply enqueues job when confirmed" do
+    assert_enqueued_with(job: Inventory::ApplyJob) do
+      post apply_import_path(@import), params: { confirm_apply: "true" }, headers: auth_headers
+    end
+    assert_equal "applying", @import.reload.state
+    assert_not_nil @import.apply_confirmed_at
+  end
+
+  test "apply rejects duplicate claim" do
+    assert @import.claim_applying!
+    post apply_import_path(@import), params: { confirm_apply: "true" }, headers: auth_headers
+    assert_redirected_to import_path(@import)
+    assert_match(/not available|already in progress/i, flash[:alert])
+    assert_no_enqueued_jobs only: Inventory::ApplyJob
+  end
+
+  test "preview enqueues background job" do
+    @import.update!(state: "matching_failed", sku_column: "SKU", quantity_column: "Quantity")
+    assert_enqueued_with(job: Imports::BuildPreviewJob) do
+      post preview_import_path(@import), headers: auth_headers
+    end
+    assert_equal "matching", @import.reload.state
+  end
+end

@@ -40,12 +40,14 @@
         </select>
       </label>
 
+      <input type="hidden" name="strip_leading_zeros" value="0" />
       <label>
-        <input type="checkbox" name="strip_leading_zeros" value="1" <%= "checked" if @import.supplier_mapping&.strip_leading_zeros %> />
+        <input type="checkbox" name="strip_leading_zeros" value="1" <%= "checked" if @import.strip_leading_zeros || @import.supplier_mapping&.strip_leading_zeros %> />
         Remove leading zeros (optional normalization)
       </label>
+      <input type="hidden" name="strip_dashes" value="0" />
       <label>
-        <input type="checkbox" name="strip_dashes" value="1" <%= "checked" if @import.supplier_mapping&.strip_dashes %> />
+        <input type="checkbox" name="strip_dashes" value="1" <%= "checked" if @import.strip_dashes || @import.supplier_mapping&.strip_dashes %> />
         Remove dashes (optional normalization)
       </label>
 

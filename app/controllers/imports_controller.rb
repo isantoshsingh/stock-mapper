@@ -5,7 +5,10 @@ class ImportsController < AuthenticatedController
 
   layout "embedded_app"
 
-  before_action :set_import, only: %i[show confirm_header update_dialect mapping update_mapping]
+  before_action :set_import, only: %i[
+    show confirm_header update_dialect mapping update_mapping
+    preview apply cancel exceptions_report
+  ]
 
   def index
     @imports = current_shop.imports.order(created_at: :desc).limit(50)
@@ -29,9 +32,16 @@ class ImportsController < AuthenticatedController
 
   def show
     @import.touch_user_activity!
+    @import_rows = @import.import_rows.order(:row_number).limit(200) if @import.preview_ready? || @import.state == "applied"
+    @sync_log = @import.sync_logs.order(created_at: :desc).first if @import.state == "applied"
   end
 
   def confirm_header
+    if params[:has_header].nil?
+      redirect_to @import, alert: "Choose whether the file has a header row."
+      return
+    end
+
     has_header = ActiveModel::Type::Boolean.new.cast(params[:has_header])
     Imports::HeaderConfirmer.new(@import, has_header: has_header).call
     redirect_after_ingest(@import.reload)
@@ -67,12 +77,12 @@ class ImportsController < AuthenticatedController
       supplier_name: params[:supplier_name],
       sku_column: params[:sku_column],
       quantity_column: params[:quantity_column],
-      strip_leading_zeros: ActiveModel::Type::Boolean.new.cast(params[:strip_leading_zeros]),
-      strip_dashes: ActiveModel::Type::Boolean.new.cast(params[:strip_dashes])
+      strip_leading_zeros: checkbox_flag(params[:strip_leading_zeros]),
+      strip_dashes: checkbox_flag(params[:strip_dashes])
     ).call
 
     if result.success?
-      redirect_to import_path(@import), notice: "Mapping saved. SKU matching will be available in the next release gate."
+      redirect_to import_path(@import), notice: "Mapping saved. Building inventory preview."
     else
       flash.now[:alert] = result.error
       @suggestion = Mappings::Suggester.new(headers: @import.headers, has_header: @import.has_header).call
@@ -80,10 +90,80 @@ class ImportsController < AuthenticatedController
     end
   end
 
+  def preview
+    @import.touch_user_activity!
+
+    unless %w[mapped matching_failed preview_ready needs_reconciliation].include?(@import.state)
+      redirect_to import_path(@import), alert: "Preview cannot be started in the current state."
+      return
+    end
+
+    if @import.apply_blocked_without_location?
+      redirect_to import_path(@import), alert: "Select an inventory location before preview."
+      return
+    end
+
+    @import.update!(state: "matching", error_message: nil, last_user_activity_at: Time.current)
+    Imports::PreviewEnqueuer.call(@import)
+    redirect_to import_path(@import), notice: "Preview build started. Reload shortly for results."
+  end
+
+  def apply
+    unless ActiveModel::Type::Boolean.new.cast(params[:confirm_apply])
+      redirect_to import_path(@import), alert: "Explicit confirmation is required before apply."
+      return
+    end
+
+    unless @import.can_apply?
+      redirect_to import_path(@import), alert: "Apply is not available for this import."
+      return
+    end
+
+    unless @import.claim_applying!
+      redirect_to import_path(@import), alert: "Apply is already in progress or no longer available."
+      return
+    end
+
+    Inventory::ApplyJob.perform_later(@import.id)
+    redirect_to import_path(@import), notice: "Apply started. Inventory writes run in the background."
+  end
+
+  def cancel
+    unless %w[mapped matching preview_ready matching_failed].include?(@import.state)
+      redirect_to import_path(@import), alert: "This import can no longer be cancelled."
+      return
+    end
+
+    updated = Import.where(id: @import.id, state: %w[mapped matching preview_ready matching_failed]).update_all(
+      state: "cancelled",
+      last_user_activity_at: Time.current,
+      updated_at: Time.current
+    )
+    if updated == 1
+      redirect_to imports_path, notice: "Import cancelled."
+    else
+      redirect_to import_path(@import), alert: "This import can no longer be cancelled."
+    end
+  end
+
+  def exceptions_report
+    @import.touch_user_activity!
+    csv = Imports::ExceptionsReport.new(@import).call
+    send_data csv,
+      filename: "import-#{@import.id}-exceptions.csv",
+      type: "text/csv; charset=utf-8",
+      disposition: "attachment"
+  end
+
   private
 
   def set_import
     @import = current_shop.imports.find(params[:id])
+  end
+
+  # Unticked checkboxes omit the param; Boolean.cast(nil) is nil and violates null: false columns.
+  def checkbox_flag(value)
+    ActiveModel::Type::Boolean.new.cast(value) == true
   end
 
   def redirect_after_ingest(import)
@@ -96,8 +176,8 @@ class ImportsController < AuthenticatedController
       else
         redirect_to mapping_import_path(import)
       end
-    when "mapped"
-      redirect_to import_path(import), notice: "Saved mapping applied."
+    when "mapped", "matching", "preview_ready"
+      redirect_to import_path(import), notice: "Saved mapping applied. Building preview."
     else
       redirect_to import_path(import), alert: import.error_message.presence || "Upload processed with issues."
     end

@@ -9,12 +9,12 @@ module Imports
       @supplier_name = supplier_name.to_s.strip
       @sku_column = sku_column.to_s
       @quantity_column = quantity_column.to_s
-      @strip_leading_zeros = strip_leading_zeros
-      @strip_dashes = strip_dashes
+      @strip_leading_zeros = strip_leading_zeros == true
+      @strip_dashes = strip_dashes == true
     end
 
     def call
-      return failure("Import is not ready for mapping.") unless %w[awaiting_mapping mapped].include?(@import.state)
+      return failure("Import is not ready for mapping.") unless %w[awaiting_mapping mapped preview_ready matching_failed needs_reconciliation].include?(@import.state)
       return failure("Supplier / template name is required.") if @supplier_name.blank?
       return failure("Choose both SKU and Quantity columns.") if @sku_column.blank? || @quantity_column.blank?
       return failure("SKU and Quantity must be different columns.") if @sku_column == @quantity_column
@@ -48,6 +48,8 @@ module Imports
         supplier_name: @supplier_name,
         sku_column: @sku_column,
         quantity_column: @quantity_column,
+        strip_leading_zeros: @strip_leading_zeros,
+        strip_dashes: @strip_dashes,
         mapping_fingerprint: fingerprint,
         mapping_reused: false,
         mapping_requires_confirmation: false,
@@ -55,6 +57,7 @@ module Imports
         error_message: nil
       )
 
+      Imports::PreviewEnqueuer.call(@import)
       Result.new(success?: true, error: nil)
     rescue ActiveRecord::RecordInvalid => e
       failure(e.record.errors.full_messages.to_sentence)

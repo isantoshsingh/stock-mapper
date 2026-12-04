@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class AppUninstalledJob < ActiveJob::Base
   extend ShopifyAPI::Webhooks::WebhookHandler
 
@@ -9,12 +11,11 @@ class AppUninstalledJob < ActiveJob::Base
     shop = Shop.find_by(shopify_domain: shop_domain)
 
     if shop.nil?
-      logger.error("#{self.class} failed: cannot find shop with domain '#{shop_domain}'")
-      
-      raise ActiveRecord::RecordNotFound, "Shop Not Found"
+      logger.info("#{self.class} no-op: shop '#{shop_domain}' not found")
+      return
     end
 
     logger.info("#{self.class} started for shop '#{shop_domain}'")
-    shop.destroy
+    shop.mark_uninstalled!
   end
 end

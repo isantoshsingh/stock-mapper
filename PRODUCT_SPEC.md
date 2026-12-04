@@ -466,16 +466,19 @@ Build in the following order. Each feature requires automated tests.
 ### F10. Data retention and deletion
 - Retain original uploaded CSV and staged import data for 30 days after the last meaningful user activity on that import.
 - Define and persist `last_user_activity_at`. Update it on meaningful user actions (such as opening/reviewing the import, changing mapping, applying, or downloading a report); background polling and automatic retries must not keep data alive indefinitely.
-- Purge expired CSVs and staged rows through a scheduled Solid Queue job.
-- Retain sync logs (and sync log rows) for up to 12 months **while the app remains installed and no redaction request has been received**.
-- On `app/uninstalled`:
-  - Immediately stop new writes; mark in-flight `unknown` SyncBatches as `needs_reconciliation_abandoned`.
-  - Queue deletion of: uploads, staged imports/rows, supplier mappings, location settings, SKU index rows, and other operational app data for that shop.
-  - Sync logs may be retained only until `shop/redact` (typically ~48 hours after uninstall). Do not promise 12-month retention after uninstall.
-- On `shop/redact`: delete **all** remaining shop data, including sync logs, sync log rows, acting-user fields, SKU index, and files. Complete within Shopify's required window (30 days).
+- Purge expired CSVs and staged rows through a scheduled Solid Queue job (**Gate C** implements the scheduler; retention clocks still apply while data exists).
+- Retain sync logs (and sync log rows) for up to 12 months from creation **until either** that retention window expires **or** `shop/redact` is received, whichever comes first. The 12-month window is not extended by uninstall.
+- On `app/uninstalled` (product-owner Option B, 2026-12-04):
+  - Immediately stop new inventory writes; clear offline credentials (access token / refresh token); mark the shop uninstalled so background jobs cannot call Shopify.
+  - Mark in-flight `pending` / `sending` / `unknown` SyncBatches as `needs_reconciliation_abandoned`. Do not attempt Shopify reconciliation after token revoke.
+  - **Retain** the shop record and its operational, sync, mapping, location, SKU-index, upload and related app data after uninstall until Shopify sends `shop/redact`.
+  - **Do not** delete operational data solely because the uninstall webhook was received.
+  - Normal retention rules continue to apply while data is retained (30-day CSV/staged activity window; 12-month sync-log window). Uninstall does not reset those clocks and does not promise indefinite retention after uninstall.
+- On `shop/redact`: delete **all** remaining shop data covered by the request, including uploads and stored files, staged imports and rows, supplier mappings, location settings, SKU index, sync logs and sync log rows, shop identifiers, and acting-user fields. Complete within Shopify's required window (30 days). Handlers must be **idempotent** and safe under duplicate webhook delivery.
 - Acting user identifiers are personal data and are in scope for redaction.
 - **Storage (binding):** store uploaded CSVs with Active Storage on **Amazon S3**. Configure credentials via Rails credentials or environment variables (`access_key_id`, `secret_access_key`, region, bucket). Purge corresponding S3 objects when imports expire or shop data is deleted/redacted. Do not use ephemeral local disk in production.
-- **Done:** tests prove expired imports are purged and shop redaction deletes the appropriate records/files.
+- **Disclosure note:** privacy-policy / App Store text and legal review may still need verification against this retention model; this specification amendment is a product decision, not a compliance certification.
+- **Done (Gate B portion):** uninstall clears credentials, stops writes, retains data until redact; `shop/redact` deletes remaining shop data and files idempotently. **Done (Gate C):** scheduled 30-day purge job and full webhook hard-suite.
 
 ### F11. Mandatory Shopify webhooks
 Implement, register, authenticate, and test:
@@ -813,7 +816,7 @@ Do not reopen these unless a technical blocker makes them impossible:
 - Prices: $19 / $39 / $79 monthly.
 - 14-day trial via App Pricing plan configuration.
 - CSV/staged data retention: 30 days after last meaningful user activity.
-- Sync logs retention: up to 12 months while installed; deleted on `shop/redact` (not retained 12 months after uninstall).
+- Sync logs retention: up to 12 months from creation or until `shop/redact`, whichever comes first; uninstall retains data until redact (Option B).
 - Downloads: token-authenticated `fetch` + blob (MVP).
 - Durable uploaded-file storage: **Amazon S3** via Active Storage.
 - Deferred features remain deferred.

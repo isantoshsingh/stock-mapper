@@ -27,6 +27,23 @@ class Imports::DialectDetectorTest < ActiveSupport::TestCase
     assert_equal ";", result.delimiter
   end
 
+  test "ignores trailing blank lines when detecting semicolon delimiter" do
+    result = detect("SKU;Qty\nA1;5\nB2;7\n\n\n")
+    assert result.success?, result.error
+    assert_equal ";", result.delimiter
+    assert_equal ["SKU", "Qty"], result.headers
+  end
+
+  test "column labels continue past Column Z" do
+    detector = Imports::DialectDetector.new(io: StringIO.new("1\n".b))
+    labels = detector.send(:column_labels, 28)
+    assert_equal "Column Z", labels[25]
+    assert_equal "Column AA", labels[26]
+    assert_equal "Column AB", labels[27]
+  end
+
+
+
   test "detects tab delimiter" do
     result = detect("SKU\tQuantity\nA\t2\n")
     assert_equal "\t", result.delimiter
