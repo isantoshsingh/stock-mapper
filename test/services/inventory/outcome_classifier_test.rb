@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Inventory::OutcomeClassifierTest < ActiveSupport::TestCase
+  test "classifies http 503 as unknown" do
+    result = Inventory::OutcomeClassifier.call(
+      Inventory::MutationClient::Response.new(body: nil, http_error: 503)
+    )
+    assert_equal :unknown, result.classification
+  end
+
+  test "classifies http 401 as auth_refresh" do
+    result = Inventory::OutcomeClassifier.call(
+      Inventory::MutationClient::Response.new(body: nil, http_error: 401)
+    )
+    assert_equal :auth_refresh, result.classification
+  end
+
+  test "classifies http 429 as transient" do
+    result = Inventory::OutcomeClassifier.call(
+      Inventory::MutationClient::Response.new(body: nil, http_error: 429)
+    )
+    assert_equal :transient, result.classification
+  end
+
+  test "classifies ACCESS_DENIED code as failed" do
+    result = Inventory::OutcomeClassifier.call(
+      Inventory::MutationClient::Response.new(
+        body: {
+          "errors" => [
+            {
+              "message" => "Access denied for inventorySetQuantities field.",
+              "extensions" => { "code" => "ACCESS_DENIED" }
+            }
+          ]
+        }
+      )
+    )
+    assert_equal :failed, result.classification
+  end
+end
+

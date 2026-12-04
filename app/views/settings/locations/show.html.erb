@@ -12,7 +12,7 @@
     </s-banner>
   <% end %>
 
-  <%= form_with url: settings_location_path, method: :patch do %>
+  <%= form_with url: settings_location_path, method: :patch, data: { controller: "authenticated-form" } do %>
     <s-stack direction="block" gap="base">
       <s-select name="location_gid" label="Location" required>
         <s-option value="">Select a location</s-option>

@@ -39,6 +39,15 @@ class Imports::HeaderConfirmerTest < ActiveSupport::TestCase
     assert_equal 2, import.estimated_data_rows
   end
 
+  test "rejects nil header confirmation" do
+    import = create_uncertain_import("Colour,Warehouse Bin\nWIDGET-1,4\n")
+    error = assert_raises(Imports::HeaderConfirmer::Error) do
+      Imports::HeaderConfirmer.new(import, has_header: nil).call
+    end
+    assert_match(/header row/i, error.message)
+    assert_equal "awaiting_header_confirmation", import.reload.state
+  end
+
   private
 
   def create_uncertain_import(csv)

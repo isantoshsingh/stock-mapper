@@ -1,16 +1,66 @@
 <% content_for :page_heading, @import.original_filename.presence || "Import" %>
 
-<% if @import.mapping_reused? %>
+<% if @import.mapping_reused? && %w[mapped matching preview_ready matching_failed].include?(@import.state) %>
   <s-banner tone="success" heading="Saved mapping reused">
     Applied template “<%= @import.supplier_name %>”.
-    <s-button href="<%= mapping_import_path(@import) %>" variant="tertiary">Change</s-button>
+    <% if %w[mapped preview_ready matching_failed].include?(@import.state) %>
+      <s-button href="<%= mapping_import_path(@import) %>" variant="tertiary">Change</s-button>
+    <% end %>
   </s-banner>
 <% end %>
 
 <% if @import.apply_blocked_without_location? %>
   <s-banner tone="warning" heading="Location required">
-    Select an inventory location before apply will be available.
+    Select an inventory location before preview/apply will be available.
     <s-button href="<%= settings_location_path %>" variant="secondary">Set location</s-button>
+  </s-banner>
+<% end %>
+
+<% if @import.state == "mapped" && !@import.apply_blocked_without_location? %>
+  <s-banner tone="info" heading="Ready to build preview">
+    Mapping is saved. Build the inventory preview when you are ready.
+    <%= form_with url: preview_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
+      <s-button type="submit" variant="primary">Build preview</s-button>
+    <% end %>
+    <s-button href="<%= mapping_import_path(@import) %>" variant="tertiary">Change mapping</s-button>
+  </s-banner>
+<% end %>
+
+<% if @import.state == "matching" %>
+  <s-banner tone="info" heading="Building preview">
+    Refreshing the shop SKU index and matching rows. Reload this page shortly.
+  </s-banner>
+<% end %>
+
+<% if @import.state == "matching_failed" %>
+  <s-banner tone="critical" heading="Matching failed">
+    <%= @import.error_message %>
+    <%= form_with url: preview_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
+      <s-button type="submit" variant="secondary">Retry preview build</s-button>
+    <% end %>
+    <s-button href="<%= mapping_import_path(@import) %>" variant="tertiary">Change mapping</s-button>
+  </s-banner>
+<% end %>
+
+<% if @import.state == "applying" %>
+  <s-banner tone="info" heading="Apply in progress">
+    Inventory writes are running asynchronously. Reload for updated outcomes.
+  </s-banner>
+<% end %>
+
+<% if @import.preview_ready? && @import.error_message.present? %>
+  <s-banner tone="critical" heading="Apply did not finish">
+    <%= @import.error_message %>
+  </s-banner>
+<% end %>
+
+<% if @import.needs_reconciliation? %>
+  <s-banner tone="critical" heading="Reconciliation required">
+    <%= @import.error_message.presence || "An inventory write needs reconciliation. Do not apply again until you build a fresh preview." %>
+    <%= form_with url: preview_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
+      <s-button type="submit" variant="primary">Build fresh preview</s-button>
+    <% end %>
+    <s-button href="<%= mapping_import_path(@import) %>" variant="tertiary">Change mapping</s-button>
   </s-banner>
 <% end %>
 
@@ -72,19 +122,96 @@
   </s-section>
 <% end %>
 
-<% if @import.state == "mapped" %>
-  <s-section heading="Mapping confirmed">
-    <s-paragraph>Supplier/template: <%= @import.supplier_name %></s-paragraph>
-    <s-paragraph>SKU column: <%= @import.sku_column %></s-paragraph>
-    <s-paragraph>Quantity column: <%= @import.quantity_column %></s-paragraph>
-    <s-banner tone="info" heading="Next gate">
-      SKU matching, preview, and inventory apply are not part of Gate A and have not been implemented.
-    </s-banner>
+<% if @import.preview_ready? || @import.state == "applied" || @import.state == "applying" %>
+  <s-section heading="Preview summary">
+    <s-stack direction="block" gap="base">
+      <s-paragraph>Location: <%= @import.preview_location_name %> (<%= @import.preview_location_gid %>)</s-paragraph>
+      <s-paragraph>
+        Normalization: strip leading zeros=<%= @import.strip_leading_zeros %>;
+        strip dashes=<%= @import.strip_dashes %>
+      </s-paragraph>
+      <s-paragraph>
+        Rows: matched <%= @import.matched_count %>,
+        unmatched <%= @import.unmatched_count %>,
+        ambiguous <%= @import.ambiguous_count %>,
+        invalid <%= @import.invalid_count %>,
+        eligible <%= @import.eligible_count %>,
+        distinct SKUs <%= @import.distinct_sku_count %>
+      </s-paragraph>
+    </s-stack>
+  </s-section>
+
+  <% if @import_rows.present? %>
+    <s-section heading="Preview rows">
+      <s-table>
+        <s-table-header-row>
+          <s-table-header>Row</s-table-header>
+          <s-table-header>CSV SKU</s-table-header>
+          <s-table-header>Product / variant</s-table-header>
+          <s-table-header>Current available</s-table-header>
+          <s-table-header>Proposed</s-table-header>
+          <s-table-header>Status</s-table-header>
+          <s-table-header>Outcome</s-table-header>
+        </s-table-header-row>
+        <% @import_rows.each do |row| %>
+          <s-table-row>
+            <s-table-cell><%= row.row_number %></s-table-cell>
+            <s-table-cell><%= row.original_sku %></s-table-cell>
+            <s-table-cell><%= [row.product_title, row.variant_title].compact.join(" / ") %></s-table-cell>
+            <s-table-cell><%= row.preview_available_quantity %></s-table-cell>
+            <s-table-cell><%= row.proposed_quantity %></s-table-cell>
+            <s-table-cell><%= row.status %><%= " - #{row.reason}" if row.reason.present? %></s-table-cell>
+            <s-table-cell><%= row.apply_outcome %></s-table-cell>
+          </s-table-row>
+        <% end %>
+      </s-table>
+    </s-section>
+  <% end %>
+
+  <% if @import.preview_ready? %>
     <s-button href="<%= mapping_import_path(@import) %>" variant="tertiary">Change mapping</s-button>
+  <% end %>
+
+  <% if @import.can_apply? %>
+    <s-section heading="Apply inventory changes">
+      <s-paragraph>
+        This writes <%= @import.eligible_count %> eligible row(s) to
+        <%= @import.preview_location_name %> using compare-and-swap against the saved preview quantities.
+      </s-paragraph>
+      <%= form_with url: apply_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
+        <s-stack direction="block" gap="base">
+          <label>
+            <input type="checkbox" name="confirm_apply" value="true" required />
+            I confirm applying <%= @import.eligible_count %> quantity update(s) at <%= @import.preview_location_name %>.
+          </label>
+          <s-button type="submit" variant="primary">Apply now</s-button>
+        </s-stack>
+      <% end %>
+    </s-section>
+  <% elsif @import.preview_ready? && @import.eligible_count.zero? %>
+    <s-banner tone="warning" heading="Nothing to apply">No eligible matched rows.</s-banner>
+  <% end %>
+<% end %>
+
+<% if %w[mapped matching preview_ready matching_failed].include?(@import.state) %>
+  <%= form_with url: cancel_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
+    <s-button type="submit" variant="tertiary">Cancel import</s-button>
+  <% end %>
+<% end %>
+
+<% if @import.state == "applied" || @sync_log.present? %>
+  <s-section heading="Sync log">
+    <% if @sync_log %>
+      <s-paragraph>API <%= @sync_log.api_version %> at <%= @sync_log.started_at %></s-paragraph>
+      <s-paragraph>Counts: <%= @sync_log.counts %></s-paragraph>
+    <% end %>
+    <s-button href="<%= exceptions_report_import_path(@import) %>" variant="secondary" data-controller="authenticated-download" data-action="click->authenticated-download#download">
+      Download exceptions report
+    </s-button>
   </s-section>
 <% end %>
 
-<% if @import.headers.present? %>
+<% if @import.headers.present? && !@import.preview_ready? && @import.state != "applied" %>
   <s-section heading="Sample">
     <s-table>
       <s-table-header-row>

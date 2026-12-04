@@ -42,8 +42,7 @@ export default class extends Controller {
       }
 
       const html = await response.text()
-      const doc = new DOMParser().parseFromString(html, "text/html")
-      document.documentElement.replaceWith(doc.documentElement)
+      this.replaceBody(html)
     } catch (error) {
       window.alert(error?.message || "Request failed. Refresh and try again.")
     }
@@ -54,5 +53,12 @@ export default class extends Controller {
       return window.shopify.idToken()
     }
     throw new Error("App Bridge is unavailable. Open the app inside Shopify Admin.")
+  }
+
+  // Replace body only so Stimulus's observer on documentElement can reconnect controllers.
+  replaceBody(html) {
+    const doc = new DOMParser().parseFromString(html, "text/html")
+    if (doc.title) document.title = doc.title
+    document.body.replaceWith(doc.body)
   }
 }

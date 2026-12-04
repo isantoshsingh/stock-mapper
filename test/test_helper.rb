@@ -11,6 +11,13 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
+    include ActiveJob::TestHelper
+
+    setup do
+      ActiveJob::Base.queue_adapter = :test
+      ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] = "1"
+    end
+
     def uploaded_file(contents, name, content_type: "text/csv")
       tempfile = Tempfile.new([File.basename(name, ".*"), File.extname(name)])
       tempfile.binmode

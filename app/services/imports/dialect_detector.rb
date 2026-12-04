@@ -203,10 +203,11 @@ module Imports
     end
 
     def detect_delimiter(text)
-      sample = text.byteslice(0, READ_CHUNK_BYTES).to_s
+      sample = delimiter_sample(text)
       scores = DELIMITERS.keys.map do |delimiter|
         begin
           records = CSV.parse(sample, col_sep: delimiter, liberal_parsing: false)
+          records.reject! { |row| row.all? { |cell| cell.to_s.strip.empty? } }
           next [delimiter, -1] if records.empty?
 
           counts = records.first([SAMPLE_RECORD_LIMIT, records.size].min).map(&:size)
@@ -228,6 +229,20 @@ module Imports
       end
 
       DelimiterResult.new(delimiter: best.first, warnings: [])
+    end
+
+    # Prefer complete lines inside the sample window so multibyte characters and
+    # quoted fields are not split mid-record at the byte boundary.
+    def delimiter_sample(text)
+      sample = text.byteslice(0, READ_CHUNK_BYTES).to_s
+      if sample.encoding == Encoding::UTF_8 && !sample.valid_encoding?
+        sample = sample.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: "")
+      end
+
+      last_nl = sample.rindex("\n")
+      return sample[0..last_nl] if last_nl && last_nl > 0
+
+      sample
     end
 
     # Keeps a bounded preview for header detection/samples and counts the rest without
@@ -291,7 +306,18 @@ module Imports
     end
 
     def column_labels(count)
-      count.times.map { |index| "Column #{(65 + index).chr}" }
+      count.times.map { |index| "Column #{column_letter(index)}" }
+    end
+
+    def column_letter(index)
+      letters = +""
+      n = index
+      loop do
+        letters.prepend((65 + (n % 26)).chr)
+        n = (n / 26) - 1
+        break if n < 0
+      end
+      letters
     end
 
     def pad_row(row, size)

@@ -6,17 +6,31 @@ class Import < ApplicationRecord
     awaiting_header_confirmation
     awaiting_mapping
     mapped
+    matching
+    preview_ready
+    applying
+    applied
+    cancelled
+    matching_failed
     failed
+    needs_reconciliation
   ].freeze
 
   belongs_to :shop
   belongs_to :supplier_mapping, optional: true
+  belongs_to :sku_index_refresh, optional: true
   has_one_attached :source_file
+  # Destroy audit/write records before staged rows so import_row FKs do not block cleanup.
+  has_many :sync_batches, dependent: :destroy
+  has_many :sync_logs, dependent: :destroy
+  has_many :import_rows, dependent: :destroy
 
   validates :state, inclusion: { in: STATES }
   validate :belongs_to_shop_mapping
 
   scope :for_shop, ->(shop) { where(shop_id: shop.id) }
+
+  STALE_APPLYING_AFTER = 2.hours
 
   def touch_user_activity!
     update_column(:last_user_activity_at, Time.current)
@@ -30,6 +44,101 @@ class Import < ApplicationRecord
 
   def apply_blocked_without_location?
     !shop.location_configured?
+  end
+
+  def preview_ready?
+    state == "preview_ready"
+  end
+
+  def needs_reconciliation?
+    state == "needs_reconciliation"
+  end
+
+  def preview_location_current?
+    return false unless shop.location_configured?
+    return false if preview_location_gid.blank?
+
+    shop.setting.location_gid == preview_location_gid
+  end
+
+  # Blocked until a fresh preview clears uncertainty (PRODUCT_SPEC §4.4.3).
+  def can_apply?
+    preview_ready? &&
+      !needs_reconciliation? &&
+      eligible_count.positive? &&
+      !apply_blocked_without_location? &&
+      preview_location_current? &&
+      !import_rows.where(apply_outcome: "needs_reconciliation").exists?
+  end
+
+  def normalization_rules
+    {
+      "strip_leading_zeros" => strip_leading_zeros,
+      "strip_dashes" => strip_dashes
+    }
+  end
+
+  def claim_applying!
+    now = Time.current
+    updated = self.class.where(id: id, state: "preview_ready").update_all(
+      state: "applying",
+      apply_confirmed_at: now,
+      apply_lock_token: nil,
+      last_user_activity_at: now,
+      updated_at: now
+    )
+    if updated == 1
+      reload
+      return true
+    end
+
+    updated = self.class.where(id: id, state: "applying")
+      .where("apply_confirmed_at < ?", STALE_APPLYING_AFTER.ago)
+      .update_all(
+        apply_confirmed_at: now,
+        apply_lock_token: nil,
+        last_user_activity_at: now,
+        updated_at: now,
+        error_message: nil
+      )
+    if updated == 1
+      reload
+      true
+    else
+      false
+    end
+  end
+
+  # Single-flight claim for ApplyJob. Returns the claim token or nil.
+  def claim_apply_job!
+    token = SecureRandom.uuid
+    now = Time.current
+    updated = self.class.where(id: id, state: "applying", apply_lock_token: nil).update_all(
+      apply_lock_token: token,
+      updated_at: now
+    )
+    if updated == 1
+      reload
+      return token
+    end
+
+    updated = self.class.where(id: id, state: "applying")
+      .where("apply_confirmed_at < ?", STALE_APPLYING_AFTER.ago)
+      .update_all(
+        apply_lock_token: token,
+        apply_confirmed_at: now,
+        updated_at: now
+      )
+    updated == 1 ? token : nil
+  end
+
+  def release_apply_job_claim!(token)
+    return if token.blank?
+
+    self.class.where(id: id, apply_lock_token: token).update_all(
+      apply_lock_token: nil,
+      updated_at: Time.current
+    )
   end
 
   private

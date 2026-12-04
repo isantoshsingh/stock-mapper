@@ -1,0 +1,11 @@
+one:
+  shop: one
+  location_gid: gid://shopify/Location/1
+  location_name: Main Warehouse
+  location_verified_at: <%= Time.current %>
+
+two:
+  shop: two
+  location_gid: gid://shopify/Location/2
+  location_name: Other Warehouse
+  location_verified_at: <%= Time.current %>

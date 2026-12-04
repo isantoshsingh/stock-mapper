@@ -11,6 +11,10 @@ Rails.application.routes.draw do
       patch :update_dialect
       get :mapping
       patch :mapping, action: :update_mapping
+      post :preview
+      post :apply
+      post :cancel
+      get :exceptions_report
     end
   end
 

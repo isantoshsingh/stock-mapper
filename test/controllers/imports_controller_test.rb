@@ -94,4 +94,33 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
       headers: auth_headers
     assert_response :not_found
   end
+
+  test "update_mapping treats missing normalization checkboxes as false" do
+    import = @shop.imports.create!(
+      state: "awaiting_mapping",
+      headers: ["SKU", "Quantity"],
+      sample_rows: [["A", "1"]],
+      encoding: "UTF-8",
+      delimiter: ",",
+      has_header: true,
+      original_filename: "map.csv"
+    )
+
+    assert_enqueued_with(job: Imports::BuildPreviewJob) do
+      patch mapping_import_path(import),
+        params: {
+          supplier_name: "Acme",
+          sku_column: "SKU",
+          quantity_column: "Quantity"
+        },
+        headers: auth_headers
+    end
+
+    assert_response :redirect
+    import.reload
+    assert_equal "mapped", import.state
+    assert_equal false, import.strip_leading_zeros
+    assert_equal false, import.strip_dashes
+  end
 end
+
