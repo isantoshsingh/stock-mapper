@@ -27,6 +27,16 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     csv&.close!
   end
 
+  test "new upload page uses a visible drop zone" do
+    get new_import_path, headers: auth_headers
+    assert_response :success
+    assert_select "form#csv-upload-form[novalidate]"
+    assert_select "s-drop-zone[name=file][label='CSV file']"
+    assert_select "[data-authenticated-upload-target=filename]", text: "No file selected"
+    assert_select "s-button[type=submit][data-authenticated-upload-target=submit]", text: "Upload and detect dialect"
+    assert_select "input[type=file]", count: 0
+  end
+
   test "create uploads csv for the authenticated shop only" do
     csv = Tempfile.new([ "clean", ".csv" ])
     csv.write("SKU,Quantity\nA,1\n")
