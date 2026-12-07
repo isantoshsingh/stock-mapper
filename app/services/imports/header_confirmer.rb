@@ -12,7 +12,7 @@ module Imports
     def call
       raise Error, "Header confirmation is not pending." unless @import.state == "awaiting_header_confirmation"
       raise Error, "Source file is missing." unless @import.source_file.attached?
-      raise Error, "Choose whether the file has a header row." unless [true, false].include?(@has_header)
+      raise Error, "Choose whether the file has a header row." unless [ true, false ].include?(@has_header)
 
       dialect = nil
       @import.source_file.open do |file|
@@ -80,4 +80,3 @@ module Imports
     end
   end
 end
-

@@ -7,7 +7,7 @@ class ImportDestroyTest < ActiveSupport::TestCase
     shop = shops(:one)
     import = shop.imports.create!(
       state: "applied",
-      headers: ["SKU", "Quantity"],
+      headers: [ "SKU", "Quantity" ],
       sku_column: "SKU",
       quantity_column: "Quantity",
       encoding: "UTF-8",
@@ -69,7 +69,7 @@ class ImportDestroyTest < ActiveSupport::TestCase
     shop = shops(:one)
     import = shop.imports.create!(
       state: "preview_ready",
-      headers: ["SKU"],
+      headers: [ "SKU" ],
       sku_column: "SKU",
       quantity_column: "Quantity",
       encoding: "UTF-8",

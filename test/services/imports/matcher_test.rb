@@ -7,7 +7,7 @@ class Imports::MatcherTest < ActiveSupport::TestCase
     @shop = shops(:one)
     @import = @shop.imports.create!(
       state: "matching",
-      headers: ["SKU", "Quantity"],
+      headers: [ "SKU", "Quantity" ],
       sku_column: "SKU",
       quantity_column: "Quantity",
       has_header: true,

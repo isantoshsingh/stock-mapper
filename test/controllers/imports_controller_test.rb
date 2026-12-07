@@ -15,7 +15,7 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     AuthenticatedController.any_instance.unstub(:shopify_id_token)
     AuthenticatedController.any_instance.unstub(:jwt_payload)
 
-    csv = Tempfile.new(["unauth", ".csv"])
+    csv = Tempfile.new([ "unauth", ".csv" ])
     csv.write("SKU,Quantity\nA,1\n")
     csv.rewind
 
@@ -28,7 +28,7 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create uploads csv for the authenticated shop only" do
-    csv = Tempfile.new(["clean", ".csv"])
+    csv = Tempfile.new([ "clean", ".csv" ])
     csv.write("SKU,Quantity\nA,1\n")
     csv.rewind
 
@@ -51,8 +51,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   test "show is shop-scoped and rejects another shop import id" do
     other_import = @other.imports.create!(
       state: "awaiting_mapping",
-      headers: ["SKU", "Quantity"],
-      sample_rows: [["A", "1"]],
+      headers: [ "SKU", "Quantity" ],
+      sample_rows: [ [ "A", "1" ] ],
       encoding: "UTF-8",
       delimiter: ",",
       has_header: true
@@ -65,8 +65,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   test "show allows access to own import" do
     own = @shop.imports.create!(
       state: "awaiting_mapping",
-      headers: ["SKU", "Quantity"],
-      sample_rows: [["A", "1"]],
+      headers: [ "SKU", "Quantity" ],
+      sample_rows: [ [ "A", "1" ] ],
       encoding: "UTF-8",
       delimiter: ",",
       has_header: true,
@@ -81,8 +81,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   test "confirm_header is shop-scoped" do
     other_import = @other.imports.create!(
       state: "awaiting_header_confirmation",
-      headers: ["Column A", "Column B"],
-      sample_rows: [["Item Code", "On Hand"], ["W1", "1"]],
+      headers: [ "Column A", "Column B" ],
+      sample_rows: [ [ "Item Code", "On Hand" ], [ "W1", "1" ] ],
       encoding: "UTF-8",
       delimiter: ",",
       has_header: nil,
@@ -98,8 +98,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
   test "update_mapping treats missing normalization checkboxes as false" do
     import = @shop.imports.create!(
       state: "awaiting_mapping",
-      headers: ["SKU", "Quantity"],
-      sample_rows: [["A", "1"]],
+      headers: [ "SKU", "Quantity" ],
+      sample_rows: [ [ "A", "1" ] ],
       encoding: "UTF-8",
       delimiter: ",",
       has_header: true,
@@ -123,4 +123,3 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal false, import.strip_dashes
   end
 end
-

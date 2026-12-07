@@ -40,4 +40,3 @@ class Inventory::OutcomeClassifierTest < ActiveSupport::TestCase
     assert_equal :failed, result.classification
   end
 end
-

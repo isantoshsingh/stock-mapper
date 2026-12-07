@@ -17,7 +17,7 @@ class ImportTest < ActiveSupport::TestCase
     import = shop.imports.new(
       state: "mapped",
       supplier_mapping: mapping,
-      headers: ["SKU", "Quantity"]
+      headers: [ "SKU", "Quantity" ]
     )
 
     assert_not import.valid?

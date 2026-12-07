@@ -3,6 +3,11 @@
 # your test database is "scratch space" for the test suite and is wiped
 # and recreated between test runs. Don't rely on the data there!
 
+# CI has no developer .env. Dummy credentials let ShopifyApp session helpers boot.
+ENV["SHOPIFY_API_KEY"] = ENV["SHOPIFY_API_KEY"].presence || "test-shopify-api-key"
+ENV["SHOPIFY_API_SECRET"] = ENV["SHOPIFY_API_SECRET"].presence || "test-shopify-api-secret"
+ENV["HOST"] = ENV["HOST"].presence || "https://example.com"
+
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 

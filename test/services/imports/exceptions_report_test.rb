@@ -5,7 +5,7 @@ require "test_helper"
 class Imports::ExceptionsReportTest < ActiveSupport::TestCase
   test "includes exception rows and escapes formula injection" do
     shop = shops(:one)
-    import = shop.imports.create!(state: "applied", headers: ["SKU", "Quantity"], encoding: "UTF-8", delimiter: ",")
+    import = shop.imports.create!(state: "applied", headers: [ "SKU", "Quantity" ], encoding: "UTF-8", delimiter: ",")
     import.import_rows.create!(
       shop: shop,
       row_number: 1,

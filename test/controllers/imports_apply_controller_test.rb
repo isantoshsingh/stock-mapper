@@ -8,7 +8,7 @@ class ImportsApplyControllerTest < ActionDispatch::IntegrationTest
     authenticate_as(@shop)
     @import = @shop.imports.create!(
       state: "preview_ready",
-      headers: ["SKU", "Quantity"],
+      headers: [ "SKU", "Quantity" ],
       sku_column: "SKU",
       quantity_column: "Quantity",
       encoding: "UTF-8",

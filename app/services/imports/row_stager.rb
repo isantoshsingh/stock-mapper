@@ -91,27 +91,27 @@ module Imports
       qty_index = headers.index(@import.quantity_column)
       raise Error, "Mapped columns are missing from headers." if sku_index.nil? || qty_index.nil?
 
-      [values[sku_index].to_s, values[qty_index].to_s]
+      [ values[sku_index].to_s, values[qty_index].to_s ]
     end
 
     def classify_quantity_and_sku(original_sku, original_quantity, normalized)
       if original_sku.to_s.strip.empty?
-        return ["invalid", "SKU is blank.", nil]
+        return [ "invalid", "SKU is blank.", nil ]
       end
 
       qty = parse_quantity(original_quantity)
       return qty if qty.is_a?(Array)
 
-      ["matched", nil, qty]
+      [ "matched", nil, qty ]
     end
 
     def parse_quantity(raw)
       text = raw.to_s.strip
-      return ["invalid", "Quantity is blank.", nil] if text.empty?
-      return ["invalid", "Quantity must be a whole number.", nil] unless text.match?(/\A-?\d+\z/)
+      return [ "invalid", "Quantity is blank.", nil ] if text.empty?
+      return [ "invalid", "Quantity must be a whole number.", nil ] unless text.match?(/\A-?\d+\z/)
 
       value = Integer(text, 10)
-      return ["invalid", "Quantity must be between 0 and #{MAX_QTY}.", nil] if value.negative? || value > MAX_QTY
+      return [ "invalid", "Quantity must be between 0 and #{MAX_QTY}.", nil ] if value.negative? || value > MAX_QTY
 
       value
     end

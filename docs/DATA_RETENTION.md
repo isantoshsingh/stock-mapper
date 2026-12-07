@@ -17,7 +17,7 @@ Meaningful user activity (opens import, mapping, apply, report download) updates
 
 1. Stop new inventory writes.
 2. Clear Shopify credentials (access / refresh tokens).
-3. Abandon in-flight uncertain batches as `needs_reconciliation_abandoned`.
+3. Abandon in-flight uncertain batches as `needs_reconciliation_abandoned` and require a fresh preview before any later apply.
 4. Mark the shop uninstalled (`uninstalled_at`).
 5. **Keep** the shop row and operational / sync / mapping / upload / SKU-index data until `shop/redact`.
 6. Do **not** delete operational data only because uninstall arrived.

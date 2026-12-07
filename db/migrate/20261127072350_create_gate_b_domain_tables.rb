@@ -13,7 +13,7 @@ class CreateGateBDomainTables < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :sku_index_refreshes, [:shop_id, :normalization_fingerprint, :status]
+    add_index :sku_index_refreshes, [ :shop_id, :normalization_fingerprint, :status ]
 
     create_table :shop_variant_skus do |t|
       t.references :shop, null: false, foreign_key: true
@@ -28,9 +28,9 @@ class CreateGateBDomainTables < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :shop_variant_skus, [:shop_id, :variant_gid], unique: true
-    add_index :shop_variant_skus, [:shop_id, :normalized_key]
-    add_index :shop_variant_skus, [:shop_id, :normalization_fingerprint]
+    add_index :shop_variant_skus, [ :shop_id, :variant_gid ], unique: true
+    add_index :shop_variant_skus, [ :shop_id, :normalized_key ]
+    add_index :shop_variant_skus, [ :shop_id, :normalization_fingerprint ]
 
     create_table :import_rows do |t|
       t.references :shop, null: false, foreign_key: true
@@ -53,9 +53,9 @@ class CreateGateBDomainTables < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :import_rows, [:import_id, :row_number], unique: true
-    add_index :import_rows, [:import_id, :status]
-    add_index :import_rows, [:import_id, :normalized_sku]
+    add_index :import_rows, [ :import_id, :row_number ], unique: true
+    add_index :import_rows, [ :import_id, :status ]
+    add_index :import_rows, [ :import_id, :normalized_sku ]
 
     create_table :sync_logs do |t|
       t.references :shop, null: false, foreign_key: true
@@ -72,7 +72,7 @@ class CreateGateBDomainTables < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :sync_logs, [:shop_id, :created_at]
+    add_index :sync_logs, [ :shop_id, :created_at ]
 
     create_table :sync_batches do |t|
       t.references :shop, null: false, foreign_key: true
@@ -94,8 +94,8 @@ class CreateGateBDomainTables < ActiveRecord::Migration[8.1]
       t.timestamps
     end
     add_index :sync_batches, :idempotency_key, unique: true
-    add_index :sync_batches, [:import_id, :batch_sequence], unique: true
-    add_index :sync_batches, [:shop_id, :state]
+    add_index :sync_batches, [ :import_id, :batch_sequence ], unique: true
+    add_index :sync_batches, [ :shop_id, :state ]
 
     create_table :sync_log_rows do |t|
       t.references :sync_log, null: false, foreign_key: true
@@ -109,7 +109,7 @@ class CreateGateBDomainTables < ActiveRecord::Migration[8.1]
 
       t.timestamps
     end
-    add_index :sync_log_rows, [:sync_log_id, :row_number]
+    add_index :sync_log_rows, [ :sync_log_id, :row_number ]
 
     change_table :imports, bulk: true do |t|
       t.bigint :sku_index_refresh_id

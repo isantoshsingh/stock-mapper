@@ -154,7 +154,7 @@ module Skus
     def sleep_throttle(attempts)
       return if ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] == "1"
 
-      base = [0.5 * (2**(attempts - 1)), 8.0].min
+      base = [ 0.5 * (2**(attempts - 1)), 8.0 ].min
       sleep(base + rand * 0.25)
     end
 

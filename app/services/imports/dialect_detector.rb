@@ -108,7 +108,7 @@ module Imports
         warnings: warnings.uniq,
         headers: headers,
         sample_rows: sample,
-        estimated_data_rows: [data_row_count, 0].max,
+        estimated_data_rows: [ data_row_count, 0 ].max,
         error: nil
       )
     rescue CSV::MalformedCSVError => e
@@ -132,7 +132,7 @@ module Imports
         return "Unsupported delimiter. Allowed: comma, semicolon, tab, pipe."
       end
 
-      unless @has_header_override.nil? || [true, false].include?(@has_header_override)
+      unless @has_header_override.nil? || [ true, false ].include?(@has_header_override)
         return "Header override must be true or false."
       end
 
@@ -177,16 +177,16 @@ module Imports
       text = bytes.dup.force_encoding(Encoding::UTF_8)
       raise EncodingError unless text.valid_encoding?
 
-      warnings = override ? ["Encoding overridden to UTF-8."] : []
+      warnings = override ? [ "Encoding overridden to UTF-8." ] : []
       Decoded.new(text: text, encoding: "UTF-8", warnings: warnings, error: nil)
     end
 
     def decode_as_windows_1252(bytes, override:)
       text = bytes.dup.force_encoding(Encoding::Windows_1252).encode(Encoding::UTF_8)
       warnings = if override
-        ["Encoding overridden to Windows-1252."]
+        [ "Encoding overridden to Windows-1252." ]
       else
-        ["Assumed Windows-1252 encoding because strict UTF-8 decoding failed."]
+        [ "Assumed Windows-1252 encoding because strict UTF-8 decoding failed." ]
       end
       Decoded.new(text: text, encoding: "Windows-1252", warnings: warnings, error: nil)
     end
@@ -195,7 +195,7 @@ module Imports
       if @delimiter_override
         return DelimiterResult.new(
           delimiter: @delimiter_override,
-          warnings: ["Delimiter overridden to #{DELIMITERS[@delimiter_override]}."]
+          warnings: [ "Delimiter overridden to #{DELIMITERS[@delimiter_override]}." ]
         )
       end
 
@@ -208,15 +208,15 @@ module Imports
         begin
           records = CSV.parse(sample, col_sep: delimiter, liberal_parsing: false)
           records.reject! { |row| row.all? { |cell| cell.to_s.strip.empty? } }
-          next [delimiter, -1] if records.empty?
+          next [ delimiter, -1 ] if records.empty?
 
-          counts = records.first([SAMPLE_RECORD_LIMIT, records.size].min).map(&:size)
-          next [delimiter, -1] if counts.any? { |count| count <= 1 }
-          next [delimiter, -1] unless counts.uniq.size == 1
+          counts = records.first([ SAMPLE_RECORD_LIMIT, records.size ].min).map(&:size)
+          next [ delimiter, -1 ] if counts.any? { |count| count <= 1 }
+          next [ delimiter, -1 ] unless counts.uniq.size == 1
 
-          [delimiter, counts.first]
+          [ delimiter, counts.first ]
         rescue CSV::MalformedCSVError
-          [delimiter, -1]
+          [ delimiter, -1 ]
         end
       end
 
@@ -224,14 +224,14 @@ module Imports
       if best.nil? || best.last <= 1
         return DelimiterResult.new(
           delimiter: ",",
-          warnings: ["Could not detect a consistent delimiter; defaulted to comma."]
+          warnings: [ "Could not detect a consistent delimiter; defaulted to comma." ]
         )
       end
 
       DelimiterResult.new(delimiter: best.first, warnings: [])
     end
 
-    # Prefer complete lines inside the sample window so multibyte characters and
+    # Prefer complete records inside the sample window so multibyte characters and
     # quoted fields are not split mid-record at the byte boundary.
     def delimiter_sample(text)
       sample = text.byteslice(0, READ_CHUNK_BYTES).to_s
@@ -239,10 +239,40 @@ module Imports
         sample = sample.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: "")
       end
 
-      last_nl = sample.rindex("\n")
+      last_nl = last_newline_outside_quotes(sample)
+      if last_nl.nil? && text.bytesize > sample.bytesize
+        last_nl = last_newline_outside_quotes(text)
+        return text[0..last_nl] if last_nl && last_nl > 0
+
+        return text
+      end
+
       return sample[0..last_nl] if last_nl && last_nl > 0
 
       sample
+    end
+
+    def last_newline_outside_quotes(text)
+      in_quotes = false
+      last = nil
+      index = 0
+      chars = text.chars
+
+      while index < chars.length
+        char = chars[index]
+        if char == '"'
+          if in_quotes && chars[index + 1] == '"'
+            index += 2
+            next
+          end
+          in_quotes = !in_quotes
+        elsif char == "\n" && !in_quotes
+          last = index
+        end
+        index += 1
+      end
+
+      last
     end
 
     # Keeps a bounded preview for header detection/samples and counts the rest without

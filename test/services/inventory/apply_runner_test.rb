@@ -38,7 +38,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
             "tracked" => true,
             "inventoryLevel" => {
               "id" => "lvl",
-              "quantities" => [{ "name" => "available", "quantity" => 3 }]
+              "quantities" => [ { "name" => "available", "quantity" => 3 } ]
             }
           }
         }
@@ -48,7 +48,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
 
   class LocationOk
     def call
-      [{ "id" => "gid://shopify/Location/1", "isActive" => true, "name" => "Main Warehouse" }]
+      [ { "id" => "gid://shopify/Location/1", "isActive" => true, "name" => "Main Warehouse" } ]
     end
   end
 
@@ -62,7 +62,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     @shop = shops(:one)
     @import = @shop.imports.create!(
       state: "applying",
-      headers: ["SKU", "Quantity"],
+      headers: [ "SKU", "Quantity" ],
       sku_column: "SKU",
       quantity_column: "Quantity",
       has_header: true,
@@ -128,7 +128,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
       {
         "data" => {
           "inventorySetQuantities" => {
-            "userErrors" => [{ "code" => "CHANGE_FROM_QUANTITY_STALE", "message" => "stale" }]
+            "userErrors" => [ { "code" => "CHANGE_FROM_QUANTITY_STALE", "message" => "stale" } ]
           }
         }
       }
@@ -306,7 +306,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     ).call
 
     assert result.success?, result.error
-    assert_equal [key], mutation.keys
+    assert_equal [ key ], mutation.keys
     assert_equal 1, @import.sync_batches.count
     assert_equal "applied", @row.reload.apply_outcome
   end
@@ -329,11 +329,11 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     mismatch = {
       "data" => {
         "inventorySetQuantities" => {
-          "userErrors" => [{ "code" => "IDEMPOTENCY_KEY_PARAMETER_MISMATCH", "message" => "mismatch" }]
+          "userErrors" => [ { "code" => "IDEMPOTENCY_KEY_PARAMETER_MISMATCH", "message" => "mismatch" } ]
         }
       }
     }
-    mutation = MutationStub.new([mismatch, { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } }])
+    mutation = MutationStub.new([ mismatch, { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } } ])
 
     result = Inventory::ApplyRunner.new(
       @import,
@@ -382,7 +382,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
 
   test "http 401 refresh failure is terminal without eight retries" do
     refresher = ->(_shop) { raise "refresh blew up" }
-    mutation = MutationStub.new([401, 401, 401, 401, 401, 401, 401, 401])
+    mutation = MutationStub.new([ 401, 401, 401, 401, 401, 401, 401, 401 ])
 
     result = Inventory::ApplyRunner.new(
       @import,
@@ -400,7 +400,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
 
   test "INTERNAL_SERVER_ERROR retries same key then can succeed" do
     mutation = MutationStub.new([
-      { "errors" => [{ "message" => "boom", "extensions" => { "code" => "INTERNAL_SERVER_ERROR" } }] },
+      { "errors" => [ { "message" => "boom", "extensions" => { "code" => "INTERNAL_SERVER_ERROR" } } ] },
       { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } }
     ])
 
@@ -418,7 +418,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
 
   test "THROTTLED retries same key then can succeed" do
     mutation = MutationStub.new([
-      { "errors" => [{ "message" => "Throttled", "extensions" => { "code" => "THROTTLED" } }] },
+      { "errors" => [ { "message" => "Throttled", "extensions" => { "code" => "THROTTLED" } } ] },
       { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } }
     ])
 
@@ -433,5 +433,65 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     assert_equal 2, mutation.calls
     assert_equal 1, mutation.keys.uniq.size
   end
-end
 
+  test "transient eligibility throttle does not skip the row" do
+    throttle = Object.new
+    def throttle.query(query:, variables:)
+      { "errors" => [ { "message" => "Throttled", "extensions" => { "code" => "THROTTLED" } } ] }
+    end
+    mutation = MutationStub.new([])
+
+    result = Inventory::ApplyRunner.new(
+      @import,
+      mutation_client: mutation,
+      eligibility_client: throttle,
+      location_client: LocationOk.new
+    ).call
+
+    assert_not result.success?
+    assert_equal "preview_ready", @import.reload.state
+    assert_nil @row.reload.apply_outcome
+    assert_equal 0, mutation.calls
+    assert @row.eligible_for_apply?
+  end
+
+  test "abandoned uncertain batch is not rebatched with a new key" do
+    sync_log = @import.sync_logs.create!(
+      shop: @shop,
+      supplier_name: "Acme",
+      api_version: "2026-10",
+      location_gid: "gid://shopify/Location/1",
+      location_name: "Main Warehouse",
+      normalization_rules: {},
+      counts: {},
+      started_at: Time.current
+    )
+    batch = sync_log.sync_batches.create!(
+      shop: @shop,
+      import: @import,
+      import_row: @row,
+      batch_sequence: 1,
+      idempotency_key: SecureRandom.uuid,
+      reference_document_uri: "gid://stock-mapper/SyncBatch/1",
+      api_version: "2026-10",
+      payload: {},
+      state: "needs_reconciliation_abandoned",
+      error_message: "Shop uninstalled during apply"
+    )
+    @row.update!(sync_batch: batch)
+    mutation = MutationStub.new([])
+
+    result = Inventory::ApplyRunner.new(
+      @import,
+      mutation_client: mutation,
+      eligibility_client: EligibilityOk.new,
+      location_client: LocationOk.new
+    ).call
+
+    assert_not result.success?
+    assert_equal "needs_reconciliation", @import.reload.state
+    assert_equal 1, @import.sync_batches.count
+    assert_equal batch.idempotency_key, @import.sync_batches.first.idempotency_key
+    assert_equal 0, mutation.calls
+  end
+end

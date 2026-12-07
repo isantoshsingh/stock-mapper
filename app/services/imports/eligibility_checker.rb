@@ -4,6 +4,7 @@ module Imports
   class EligibilityChecker
     class Error < StandardError; end
     class Throttled < StandardError; end
+    class TransientError < Error; end
 
     MAX_THROTTLE_RETRIES = 6
 
@@ -53,6 +54,7 @@ module Imports
     def recheck_row!(row)
       result = evaluate(row.inventory_item_gid)
       return true if result[:ok]
+      raise TransientError, result[:reason] if result[:retryable]
 
       row.update!(apply_outcome: "skipped", apply_reason: result[:reason])
       false
@@ -63,7 +65,7 @@ module Imports
     def evaluate(inventory_item_gid)
       body = graphql_query_with_throttle(inventory_item_gid)
       if body["errors"].present?
-        return { ok: false, reason: "Inventory eligibility query failed." }
+        return { ok: false, retryable: true, reason: "Inventory eligibility query failed." }
       end
 
       item = body.dig("data", "inventoryItem")
@@ -78,7 +80,7 @@ module Imports
 
       { ok: true, available: Integer(available) }
     rescue Throttled
-      { ok: false, reason: "Shopify throttled eligibility checks. Retry preview shortly." }
+      { ok: false, retryable: true, reason: "Shopify throttled eligibility checks. Retry apply shortly." }
     end
 
     def graphql_query_with_throttle(inventory_item_gid)
@@ -110,7 +112,7 @@ module Imports
     def sleep_throttle(attempts)
       return if ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] == "1"
 
-      base = [0.5 * (2**(attempts - 1)), 8.0].min
+      base = [ 0.5 * (2**(attempts - 1)), 8.0 ].min
       sleep(base + rand * 0.25)
     end
 

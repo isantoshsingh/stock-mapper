@@ -59,11 +59,26 @@ class Shop < ApplicationRecord
   # PRODUCT_SPEC F10 Option B: clear credentials and stop writes; retain data until shop/redact.
   def mark_uninstalled!
     transaction do
-      sync_batches.where(state: %w[pending sending unknown]).update_all(
+      in_flight = sync_batches.where(state: %w[pending sending unknown])
+      uncertain_import_ids = in_flight.distinct.pluck(:import_id)
+
+      in_flight.update_all(
         state: "needs_reconciliation_abandoned",
         error_message: "Shop uninstalled during apply",
         updated_at: Time.current
       )
+
+      # Abandoned writes stay uncertain. Block apply of the old preview after reinstall.
+      if uncertain_import_ids.any?
+        imports.where(id: uncertain_import_ids).update_all(
+          state: "needs_reconciliation",
+          apply_lock_token: nil,
+          error_message: "Apply interrupted because the app was uninstalled. Build a fresh preview before applying again.",
+          last_user_activity_at: Time.current,
+          updated_at: Time.current
+        )
+      end
+
       imports.where(state: "applying").update_all(
         state: "preview_ready",
         apply_lock_token: nil,

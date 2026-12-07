@@ -7,7 +7,7 @@ class Inventory::ApplyJobTest < ActiveSupport::TestCase
     @shop = shops(:one)
     @import = @shop.imports.create!(
       state: "applying",
-      headers: ["SKU", "Quantity"],
+      headers: [ "SKU", "Quantity" ],
       sku_column: "SKU",
       quantity_column: "Quantity",
       encoding: "UTF-8",

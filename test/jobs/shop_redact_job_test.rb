@@ -7,7 +7,7 @@ class ShopRedactJobTest < ActiveSupport::TestCase
     shop = shops(:one)
     import = shop.imports.create!(
       state: "applied",
-      headers: ["SKU", "Quantity"],
+      headers: [ "SKU", "Quantity" ],
       encoding: "UTF-8",
       delimiter: ",",
       has_header: true,

@@ -15,6 +15,7 @@ module Inventory
       @token_refresher = token_refresher
       @sync_log = nil
       @halt_reconciliation = false
+      @apply_aborted = false
       @auth_refresh_attempted = false
     end
 
@@ -24,6 +25,10 @@ module Inventory
       return abort_apply!("Preview is missing.") if @import.preview_built_at.blank?
       return abort_apply!("Preview location no longer matches the selected location.") unless @import.preview_location_current?
       return abort_apply!("Import requires reconciliation before further writes.") if @import.needs_reconciliation?
+      if @import.unresolved_apply_uncertainty?
+        @halt_reconciliation = true
+        return halt_import_for_reconciliation!
+      end
 
       unless location_still_active?
         return abort_apply!("Selected location is no longer active for this shop.")
@@ -43,13 +48,15 @@ module Inventory
 
       sequence = @import.sync_batches.maximum(:batch_sequence).to_i
       @import.import_rows.eligible.find_each do |row|
-        break if @halt_reconciliation
+        break if @halt_reconciliation || @apply_aborted
 
         sequence += 1
         process_row!(@sync_log, row, sequence)
       end
 
       finalize_log!(@sync_log)
+
+      return Result.new(success?: false, sync_log: @sync_log&.reload, error: @import.reload.error_message) if @apply_aborted
 
       if @halt_reconciliation || @import.import_rows.where(apply_outcome: "needs_reconciliation").exists?
         return halt_import_for_reconciliation!
@@ -102,15 +109,28 @@ module Inventory
 
       batch = find_or_create_batch!(sync_log, row, sequence)
       send_with_retries!(batch, row)
+    rescue Imports::EligibilityChecker::TransientError => e
+      @apply_aborted = true
+      abort_apply!(e.message)
     end
 
     def find_or_create_batch!(sync_log, row, sequence)
       existing = row.sync_batch
-      if existing && existing.import_id == @import.id && !existing.terminal?
-        if existing.state == "sending"
-          existing.update!(state: "unknown", error_message: "Recovered stuck sending batch for same-key retry.")
+      if existing && existing.import_id == @import.id
+        if %w[needs_reconciliation needs_reconciliation_abandoned].include?(existing.state)
+          row.update!(
+            apply_outcome: "needs_reconciliation",
+            apply_reason: existing.error_message.presence || "Prior inventory write needs reconciliation."
+          )
+          raise HaltForReconciliation
         end
-        return existing
+
+        unless existing.terminal?
+          if existing.state == "sending"
+            existing.update!(state: "unknown", error_message: "Recovered stuck sending batch for same-key retry.")
+          end
+          return existing
+        end
       end
 
       input = {
@@ -284,9 +304,9 @@ module Inventory
       return if ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] == "1"
 
       base = if classification == :transient
-        [0.5 * (2**(attempts - 1)), 30.0].min
+        [ 0.5 * (2**(attempts - 1)), 30.0 ].min
       else
-        [0.25 * (2**(attempts - 1)), 10.0].min
+        [ 0.25 * (2**(attempts - 1)), 10.0 ].min
       end
       jitter = rand * base * 0.25
       sleep(base + jitter)

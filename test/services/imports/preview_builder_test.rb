@@ -34,7 +34,7 @@ class Imports::PreviewBuilderTest < ActiveSupport::TestCase
             "tracked" => true,
             "inventoryLevel" => {
               "id" => "gid://shopify/InventoryLevel/1",
-              "quantities" => [{ "name" => "available", "quantity" => 7 }]
+              "quantities" => [ { "name" => "available", "quantity" => 7 } ]
             }
           }
         }
@@ -95,4 +95,3 @@ class Imports::PreviewBuilderTest < ActiveSupport::TestCase
     assert_equal "matching_failed", @import.reload.state
   end
 end
-

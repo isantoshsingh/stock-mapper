@@ -5,8 +5,6 @@ module ShopifyApp
     include ShopifyApp::WebhookVerification
 
     def receive
-      params.permit!
-
       ShopifyAPI::Webhooks::Registry.process(
         ShopifyAPI::Webhooks::Request.new(raw_body: request.raw_post, headers: request.headers.to_h),
       )

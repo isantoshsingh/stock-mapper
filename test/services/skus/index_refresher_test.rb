@@ -50,7 +50,7 @@ class Skus::IndexRefresherTest < ActiveSupport::TestCase
   end
 
   test "marks refresh failed when shopify returns errors" do
-    client = FakeClient.new([{ "errors" => [{ "message" => "boom" }] }])
+    client = FakeClient.new([ { "errors" => [ { "message" => "boom" } ] } ])
 
     assert_raises(Skus::IndexRefresher::Error) do
       Skus::IndexRefresher.new(@shop, normalizer: @normalizer, client: client).call
@@ -61,7 +61,7 @@ class Skus::IndexRefresherTest < ActiveSupport::TestCase
   test "retries throttled pages then completes" do
     ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] = "1"
     client = FakeClient.new([
-      { "errors" => [{ "message" => "Throttled", "extensions" => { "code" => "THROTTLED" } }] },
+      { "errors" => [ { "message" => "Throttled", "extensions" => { "code" => "THROTTLED" } } ] },
       {
         "data" => {
           "productVariants" => {
@@ -132,6 +132,6 @@ class Skus::IndexRefresherTest < ActiveSupport::TestCase
     second = Skus::IndexRefresher.new(@shop, normalizer: @normalizer, client: second_client).call
     assert second.complete?
     assert_not_equal first.id, second.id
-    assert_equal ["new"], @shop.shop_variant_skus.reload.map(&:normalized_key)
+    assert_equal [ "new" ], @shop.shop_variant_skus.reload.map(&:normalized_key)
   end
 end

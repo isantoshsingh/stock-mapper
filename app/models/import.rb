@@ -68,7 +68,15 @@ class Import < ApplicationRecord
       eligible_count.positive? &&
       !apply_blocked_without_location? &&
       preview_location_current? &&
-      !import_rows.where(apply_outcome: "needs_reconciliation").exists?
+      !unresolved_apply_uncertainty?
+  end
+
+  # Linked uncertain batches must be resolved with a fresh preview (which restages rows).
+  def unresolved_apply_uncertainty?
+    import_rows.where(apply_outcome: "needs_reconciliation").exists? ||
+      import_rows.joins(:sync_batch).where(
+        sync_batches: { state: %w[needs_reconciliation needs_reconciliation_abandoned] }
+      ).exists?
   end
 
   def normalization_rules

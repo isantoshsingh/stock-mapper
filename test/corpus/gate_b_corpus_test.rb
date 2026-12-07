@@ -113,7 +113,7 @@ class GateBCorpusTest < ActiveSupport::TestCase
 
   test "case 10 distinct skus collide after normalization" do
     import = stage_rows("10_norm_collision.csv", sku: "SKU", qty: "Quantity", has_header: true, strip_zeros: true)
-    assert_equal ["123"], import.import_rows.map(&:normalized_sku).uniq
+    assert_equal [ "123" ], import.import_rows.map(&:normalized_sku).uniq
     refresh = @shop.sku_index_refreshes.create!(normalization_fingerprint: import.normalization_fingerprint, status: "complete", variant_count: 0, refreshed_at: Time.current)
     Imports::Matcher.new(import, refresh: refresh).call
     assert import.import_rows.reload.all? { |r| r.status == "ambiguous" }
@@ -142,14 +142,14 @@ class GateBCorpusTest < ActiveSupport::TestCase
 
   test "case 13 empty negative decimal quantities invalid never zero" do
     import = stage_rows("13_bad_quantities.csv", sku: "SKU", qty: "Quantity", has_header: true)
-    statuses = import.import_rows.order(:row_number).map { |r| [r.original_sku, r.status, r.proposed_quantity] }
+    statuses = import.import_rows.order(:row_number).map { |r| [ r.original_sku, r.status, r.proposed_quantity ] }
     assert(statuses.all? { |(_, status, proposed)| status == "invalid" && proposed.nil? })
     assert import.import_rows.none? { |r| r.proposed_quantity == 0 }
   end
 
   test "case 14 trailing blanks skipped at staging" do
     import = stage_rows("14_trailing_blank.csv", sku: "SKU", qty: "Quantity", has_header: true)
-    assert_equal ["A", "B"], import.import_rows.order(:row_number).map(&:original_sku)
+    assert_equal [ "A", "B" ], import.import_rows.order(:row_number).map(&:original_sku)
   end
 
   test "case 15 single column warning no guessed mapping" do
@@ -180,7 +180,7 @@ class GateBCorpusTest < ActiveSupport::TestCase
   end
 
   test "case 19 changed fingerprint does not reuse mapping" do
-    fp_a = Mappings::Fingerprint.call(headers: ["SKU", "Quantity"], has_header: true)
+    fp_a = Mappings::Fingerprint.call(headers: [ "SKU", "Quantity" ], has_header: true)
     @shop.supplier_mappings.create!(
       name: "SupplierX",
       fingerprint: fp_a,
@@ -213,7 +213,7 @@ class GateBCorpusTest < ActiveSupport::TestCase
   end
 
   test "case 21 untracked variant ineligible" do
-    import = @shop.imports.create!(state: "matching", headers: ["SKU", "Quantity"], sku_column: "SKU", quantity_column: "Quantity", encoding: "UTF-8", delimiter: ",", has_header: true)
+    import = @shop.imports.create!(state: "matching", headers: [ "SKU", "Quantity" ], sku_column: "SKU", quantity_column: "Quantity", encoding: "UTF-8", delimiter: ",", has_header: true)
     row = import.import_rows.create!(shop: @shop, row_number: 1, original_sku: "A", original_quantity: "1", normalized_sku: "a", status: "matched", inventory_item_gid: "gid://shopify/InventoryItem/1", proposed_quantity: 1)
     client = Object.new
     def client.query(query:, variables:)
@@ -225,7 +225,7 @@ class GateBCorpusTest < ActiveSupport::TestCase
   end
 
   test "case 22 not stocked at location ineligible" do
-    import = @shop.imports.create!(state: "matching", headers: ["SKU", "Quantity"], sku_column: "SKU", quantity_column: "Quantity", encoding: "UTF-8", delimiter: ",", has_header: true)
+    import = @shop.imports.create!(state: "matching", headers: [ "SKU", "Quantity" ], sku_column: "SKU", quantity_column: "Quantity", encoding: "UTF-8", delimiter: ",", has_header: true)
     row = import.import_rows.create!(shop: @shop, row_number: 1, original_sku: "A", original_quantity: "1", normalized_sku: "a", status: "matched", inventory_item_gid: "gid://shopify/InventoryItem/1", proposed_quantity: 1)
     client = Object.new
     def client.query(query:, variables:)
@@ -251,14 +251,14 @@ class GateBCorpusTest < ActiveSupport::TestCase
   end
 
   test "case 31 incomplete sku index fails closed" do
-    import = @shop.imports.create!(state: "matching", headers: ["SKU"], sku_column: "SKU", quantity_column: "Quantity", encoding: "UTF-8", delimiter: ",", has_header: true, normalization_fingerprint: "fp")
+    import = @shop.imports.create!(state: "matching", headers: [ "SKU" ], sku_column: "SKU", quantity_column: "Quantity", encoding: "UTF-8", delimiter: ",", has_header: true, normalization_fingerprint: "fp")
     refresh = @shop.sku_index_refreshes.create!(normalization_fingerprint: "fp", status: "pending", variant_count: 0)
     assert_raises(Imports::Matcher::Error) { Imports::Matcher.new(import, refresh: refresh).call }
   end
 
   test "case 32 apply-time eligibility failure skips without mutation" do
     import = @shop.imports.create!(
-      state: "applying", headers: ["SKU", "Quantity"], sku_column: "SKU", quantity_column: "Quantity",
+      state: "applying", headers: [ "SKU", "Quantity" ], sku_column: "SKU", quantity_column: "Quantity",
       encoding: "UTF-8", delimiter: ",", has_header: true, preview_built_at: Time.current,
       preview_location_gid: "gid://shopify/Location/1", preview_location_name: "Main",
       eligible_count: 1, apply_confirmed_at: Time.current
@@ -280,7 +280,7 @@ class GateBCorpusTest < ActiveSupport::TestCase
       import,
       mutation_client: mutation,
       eligibility_client: client,
-      location_client: -> { [{ "id" => "gid://shopify/Location/1", "isActive" => true }] }
+      location_client: -> { [ { "id" => "gid://shopify/Location/1", "isActive" => true } ] }
     ).call
 
     assert result.success?, result.error

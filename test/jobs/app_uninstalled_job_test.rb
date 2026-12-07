@@ -7,7 +7,7 @@ class AppUninstalledJobTest < ActiveSupport::TestCase
     shop = shops(:one)
     import = shop.imports.create!(
       state: "applying",
-      headers: ["SKU"],
+      headers: [ "SKU" ],
       sku_column: "SKU",
       quantity_column: "Quantity",
       encoding: "UTF-8",
@@ -61,6 +61,8 @@ class AppUninstalledJobTest < ActiveSupport::TestCase
     assert shop.uninstalled?
     assert_equal "", shop.shopify_token
     assert_equal "needs_reconciliation_abandoned", batch.reload.state
+    assert_equal "needs_reconciliation", import.reload.state
+    assert_not import.can_apply?
     assert Import.exists?(import.id)
   end
 

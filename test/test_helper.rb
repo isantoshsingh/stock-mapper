@@ -19,7 +19,7 @@ module ActiveSupport
     end
 
     def uploaded_file(contents, name, content_type: "text/csv")
-      tempfile = Tempfile.new([File.basename(name, ".*"), File.extname(name)])
+      tempfile = Tempfile.new([ File.basename(name, ".*"), File.extname(name) ])
       tempfile.binmode
       tempfile.write(contents)
       tempfile.rewind

@@ -7,7 +7,7 @@ class Imports::MappingApplierTest < ActiveSupport::TestCase
     @shop = shops(:one)
     @import = @shop.imports.create!(
       state: "awaiting_mapping",
-      headers: ["SKU", "Quantity"],
+      headers: [ "SKU", "Quantity" ],
       has_header: true,
       encoding: "UTF-8",
       delimiter: ",",
@@ -76,4 +76,3 @@ class Imports::MappingApplierTest < ActiveSupport::TestCase
     assert_equal true, @import.strip_dashes
   end
 end
-
