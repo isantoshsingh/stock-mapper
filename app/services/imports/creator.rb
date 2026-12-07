@@ -29,6 +29,7 @@ module Imports
       end
 
       import = nil
+      enqueue_preview = false
       ActiveRecord::Base.transaction do
         import = @shop.imports.create!(
           state: "uploaded",
@@ -46,8 +47,11 @@ module Imports
         )
 
         apply_dialect!(import, dialect)
-        maybe_reuse_mapping!(import)
+        enqueue_preview = maybe_reuse_mapping!(import)
       end
+
+      # Enqueue after commit so Solid Queue / async workers never see a missing import.
+      Imports::PreviewEnqueuer.call(import) if enqueue_preview
 
       Result.new(success?: true, import: import.reload, error: nil)
     rescue ActiveRecord::RecordInvalid => e
@@ -110,16 +114,17 @@ module Imports
       )
     end
 
+    # Returns true when a preview job should be enqueued after the surrounding transaction commits.
     def maybe_reuse_mapping!(import)
-      return unless import.state == "awaiting_mapping"
-      return if import.mapping_fingerprint.blank?
+      return false unless import.state == "awaiting_mapping"
+      return false if import.mapping_fingerprint.blank?
 
       mapping = Mappings::Reuse.find_for(
         @shop,
         fingerprint: import.mapping_fingerprint,
         headers: import.headers
       )
-      return unless mapping
+      return false unless mapping
 
       import.update!(
         state: "mapped",
@@ -130,9 +135,12 @@ module Imports
         encoding: mapping.encoding.presence || import.encoding,
         delimiter: mapping.delimiter.presence || import.delimiter,
         has_header: mapping.has_header,
+        strip_leading_zeros: mapping.strip_leading_zeros,
+        strip_dashes: mapping.strip_dashes,
         mapping_reused: true,
         mapping_requires_confirmation: false
       )
+      true
     end
   end
 end

@@ -10,7 +10,7 @@ module Mappings
         "#{index}:#{label}"
       end
 
-      payload = [has_header ? "h1" : "h0", *normalized].join("|")
+      payload = [ has_header ? "h1" : "h0", *normalized ].join("|")
       Digest::SHA256.hexdigest(payload)
     end
   end

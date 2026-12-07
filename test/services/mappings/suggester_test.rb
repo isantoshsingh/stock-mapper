@@ -5,7 +5,7 @@ require "test_helper"
 class Mappings::SuggesterTest < ActiveSupport::TestCase
   test "suggests sku and quantity from aliases with high confidence" do
     result = Mappings::Suggester.new(
-      headers: ["SKU", "Price", "Quantity"],
+      headers: [ "SKU", "Price", "Quantity" ],
       has_header: true
     ).call
 
@@ -17,7 +17,7 @@ class Mappings::SuggesterTest < ActiveSupport::TestCase
 
   test "messy headers map via aliases" do
     result = Mappings::Suggester.new(
-      headers: ["Supplier Article No.", "Available Qty", "Wholesale Price"],
+      headers: [ "Supplier Article No.", "Available Qty", "Wholesale Price" ],
       has_header: true
     ).call
 
@@ -27,7 +27,7 @@ class Mappings::SuggesterTest < ActiveSupport::TestCase
 
   test "headerless requires confirmation" do
     result = Mappings::Suggester.new(
-      headers: ["Column A", "Column B"],
+      headers: [ "Column A", "Column B" ],
       has_header: false
     ).call
 

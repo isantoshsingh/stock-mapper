@@ -5,7 +5,7 @@ require "test_helper"
 class Mappings::ReuseTest < ActiveSupport::TestCase
   setup do
     @shop = shops(:one)
-    @headers = ["SKU", "Quantity"]
+    @headers = [ "SKU", "Quantity" ]
     @fingerprint = Mappings::Fingerprint.call(headers: @headers, has_header: true)
   end
 

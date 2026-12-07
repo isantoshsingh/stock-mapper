@@ -7,7 +7,7 @@ module ShopifyApp
 
     layout false, only: :new
 
-    after_action only: [:new, :create, :patch_shopify_id_token] do |controller|
+    after_action only: [ :new, :create, :patch_shopify_id_token ] do |controller|
       controller.response.headers.except!("X-Frame-Options")
     end
 
@@ -87,7 +87,7 @@ module ShopifyApp
         expires: auth_attributes[:cookie].expires,
         secure: true,
         http_only: true,
-        value: auth_attributes[:cookie].value,
+        value: auth_attributes[:cookie].value
       }
 
       auth_route = auth_attributes[:auth_route]

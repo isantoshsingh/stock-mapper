@@ -41,7 +41,7 @@ class Imports::CreatorTest < ActiveSupport::TestCase
     previous = Rails.configuration.x.stock_mapper.max_data_rows
     Rails.configuration.x.stock_mapper.max_data_rows = 2
 
-    csv = (["SKU,Quantity"] + ["A,1", "B,2", "C,3"]).join("\n")
+    csv = ([ "SKU,Quantity" ] + [ "A,1", "B,2", "C,3" ]).join("\n")
     result = Imports::Creator.new(@shop, uploaded_file: uploaded_file(csv, "rows.csv")).call
 
     assert_not result.success?
@@ -51,7 +51,7 @@ class Imports::CreatorTest < ActiveSupport::TestCase
   end
 
   test "reuses mapping when fingerprint matches" do
-    headers = ["SKU", "Quantity"]
+    headers = [ "SKU", "Quantity" ]
     fingerprint = Mappings::Fingerprint.call(headers: headers, has_header: true)
     @shop.supplier_mappings.create!(
       name: "Acme",
@@ -73,7 +73,7 @@ class Imports::CreatorTest < ActiveSupport::TestCase
   end
 
   test "changed headers do not reuse mapping" do
-    fingerprint = Mappings::Fingerprint.call(headers: ["SKU", "Quantity"], has_header: true)
+    fingerprint = Mappings::Fingerprint.call(headers: [ "SKU", "Quantity" ], has_header: true)
     @shop.supplier_mappings.create!(
       name: "Acme",
       fingerprint: fingerprint,

@@ -107,9 +107,12 @@ module Imports
         encoding: mapping.encoding.presence || @import.encoding,
         delimiter: mapping.delimiter.presence || @import.delimiter,
         has_header: mapping.has_header,
+        strip_leading_zeros: mapping.strip_leading_zeros,
+        strip_dashes: mapping.strip_dashes,
         mapping_reused: true,
         mapping_requires_confirmation: false
       )
+      Imports::PreviewEnqueuer.call(@import)
     end
 
     def failure(message)

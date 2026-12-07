@@ -32,7 +32,7 @@ class CreateImports < ActiveRecord::Migration[8.1]
       t.timestamps
     end
 
-    add_index :imports, [:shop_id, :state]
-    add_index :imports, [:shop_id, :created_at]
+    add_index :imports, [ :shop_id, :state ]
+    add_index :imports, [ :shop_id, :created_at ]
   end
 end

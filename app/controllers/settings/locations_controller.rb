@@ -17,11 +17,24 @@ module Settings
 
     def update
       Locations::Selector.new(current_shop, location_gid: params.require(:location_gid)).call
+      enqueue_waiting_previews!
       redirect_to settings_location_path, notice: "Inventory location saved."
     rescue ArgumentError => e
       redirect_to settings_location_path, alert: e.message
     rescue Locations::Fetcher::ShopifyQueryError
       redirect_to settings_location_path, alert: "Could not verify location with Shopify."
+    end
+
+    private
+
+    # Mapping can complete before a location is chosen; kick those imports now.
+    def enqueue_waiting_previews!
+      current_shop.imports.where(state: "mapped").find_each do |import|
+        next if import.sku_column.blank? || import.quantity_column.blank?
+
+        import.update!(state: "matching", error_message: nil, last_user_activity_at: Time.current)
+        Imports::PreviewEnqueuer.call(import)
+      end
     end
   end
 end

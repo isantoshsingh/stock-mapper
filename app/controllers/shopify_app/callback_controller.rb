@@ -53,14 +53,14 @@ module ShopifyApp
       oauth_payload = ShopifyAPI::Auth::Oauth.validate_auth_callback(
         cookies: {
           ShopifyAPI::Auth::Oauth::SessionCookie::SESSION_COOKIE_NAME =>
-            cookies.encrypted[ShopifyAPI::Auth::Oauth::SessionCookie::SESSION_COOKIE_NAME],
+            cookies.encrypted[ShopifyAPI::Auth::Oauth::SessionCookie::SESSION_COOKIE_NAME]
         },
         auth_query: ShopifyAPI::Auth::Oauth::AuthQuery.new(**filtered_params),
       )
       api_session = oauth_payload.dig(:session)
       cookie = oauth_payload.dig(:cookie)
 
-      [api_session, cookie]
+      [ api_session, cookie ]
     end
 
     def update_rails_cookie(api_session, cookie)
@@ -69,7 +69,7 @@ module ShopifyApp
           expires: cookie.expires,
           secure: true,
           http_only: true,
-          value: cookie.value,
+          value: cookie.value
         }
       end
 

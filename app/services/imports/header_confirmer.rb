@@ -12,6 +12,7 @@ module Imports
     def call
       raise Error, "Header confirmation is not pending." unless @import.state == "awaiting_header_confirmation"
       raise Error, "Source file is missing." unless @import.source_file.attached?
+      raise Error, "Choose whether the file has a header row." unless [ true, false ].include?(@has_header)
 
       dialect = nil
       @import.source_file.open do |file|
@@ -28,6 +29,7 @@ module Imports
       fingerprint = Mappings::Fingerprint.call(headers: dialect.headers, has_header: @has_header)
       suggestion = Mappings::Suggester.new(headers: dialect.headers, has_header: @has_header).call
 
+      enqueue_preview = false
       @import.update!(
         state: "awaiting_mapping",
         has_header: @has_header,
@@ -64,10 +66,15 @@ module Imports
           supplier_name: mapping.name,
           sku_column: mapping.sku_column,
           quantity_column: mapping.quantity_column,
+          strip_leading_zeros: mapping.strip_leading_zeros,
+          strip_dashes: mapping.strip_dashes,
           mapping_reused: true,
           mapping_requires_confirmation: false
         )
+        enqueue_preview = true
       end
+
+      Imports::PreviewEnqueuer.call(@import) if enqueue_preview
 
       @import
     end

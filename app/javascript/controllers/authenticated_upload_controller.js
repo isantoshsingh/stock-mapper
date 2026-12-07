@@ -76,8 +76,10 @@ export default class extends Controller {
     this.errorTarget.hidden = true
   }
 
+  // Replace body only so Stimulus's observer on documentElement can reconnect controllers.
   replaceDocument(html) {
     const doc = new DOMParser().parseFromString(html, "text/html")
-    document.documentElement.replaceWith(doc.documentElement)
+    if (doc.title) document.title = doc.title
+    document.body.replaceWith(doc.body)
   }
 }

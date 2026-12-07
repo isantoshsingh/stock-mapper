@@ -3,7 +3,7 @@
 <s-section heading="Upload supplier stock, map columns, preview, then apply">
   <s-paragraph>
     Format-agnostic CSV inventory updates. Upload a supplier file, confirm SKU and Quantity columns,
-    preview changes, then apply safely. Matching and apply arrive in later gates.
+    preview changes, then apply safely with compare-and-swap inventory writes.
   </s-paragraph>
 </s-section>
 
@@ -23,7 +23,7 @@
   <s-stack direction="block" gap="base">
     <s-paragraph>1. Upload a supplier CSV</s-paragraph>
     <s-paragraph>2. Confirm column mapping (or reuse a saved template)</s-paragraph>
-    <s-paragraph>3. Preview and apply inventory (coming in Gate B)</s-paragraph>
+    <s-paragraph>3. Preview matches, then apply with compare-and-swap writes</s-paragraph>
     <s-button href="<%= new_import_path %>" variant="primary">Upload CSV</s-button>
   </s-stack>
 </s-section>

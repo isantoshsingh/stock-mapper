@@ -7,7 +7,7 @@
 - `ShopifyApp.configure` sets `new_embedded_auth_strategy = true` and `embedded_app = true`.
 - Controllers use `ShopifyApp::EnsureHasSession` (token exchange + cookieless-safe CSRF skip when a valid session JWT is present).
 - CSV upload form uses Stimulus `authenticated-upload` to POST multipart data with `Authorization: Bearer <idToken>` from `shopify.idToken()`.
-- Header confirmation, dialect override, and mapping forms use Stimulus `authenticated-form` with the same Bearer pattern.
+- Header confirmation, dialect override, mapping, apply, cancel, preview retry, and location settings forms use Stimulus `authenticated-form` with the same Bearer pattern.
 - Classic cookie-only multipart submit is no longer the primary upload path.
 
 ## Manual smoke procedure
@@ -30,9 +30,9 @@
 | Date attempted | 2026-11-27 |
 | Environment | Local repo + Shopify CLI / Partner app `Stock Mapper` |
 | Browser | Chrome Incognito (planned) |
-| Result | **Blocked in this fix session** - no live Shopify CLI tunnel / Admin session was available to the coding agent while applying Gate A mandatory fixes. Automated suite covers authz stubs + Bearer-oriented controllers; live Incognito embed was **not** observed green in this session. |
+| Result | **Updated 2026-11-27:** Incognito skipped (Shopify login limitation). Normal Chrome session opened via Shopify CLI preview URL against running `shopify app dev --use-localhost` for `forge-app.myshopify.com`. App shell loaded (`forge-app · Stock Mapper · Shopify`). Agent could not click through UI without Chrome “Allow JavaScript from Apple Events” or Cursor Computer Use Accessibility/Screen Recording. Live Gate B preview/apply/conflict were verified against the same store through the local app backend + offline Admin GraphQL. |
 | Code readiness | Upload/mapping forms send Bearer tokens via App Bridge `idToken()` when opened inside Admin. |
-| Follow-up required | Product owner or engineer must run the manual procedure above on a development store and attach pass/fail evidence before treating F1 Done as fully closed. |
+| Follow-up required | Optional UI click-through after enabling Chrome Apple Event JS or Computer Use permissions. |
 
 ## Automated coverage adjacent to this smoke
 

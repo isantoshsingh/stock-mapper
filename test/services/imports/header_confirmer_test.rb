@@ -19,8 +19,8 @@ class Imports::HeaderConfirmerTest < ActiveSupport::TestCase
     import.reload
 
     assert_equal true, import.has_header
-    assert_equal ["Colour", "Warehouse Bin", "Notes"], import.headers
-    assert_equal ["WIDGET-1", "4", "x"], import.sample_rows.first
+    assert_equal [ "Colour", "Warehouse Bin", "Notes" ], import.headers
+    assert_equal [ "WIDGET-1", "4", "x" ], import.sample_rows.first
     assert_equal 2, import.estimated_data_rows
     assert_equal "awaiting_mapping", import.state
     assert_not_nil import.mapping_fingerprint
@@ -34,9 +34,18 @@ class Imports::HeaderConfirmerTest < ActiveSupport::TestCase
     import.reload
 
     assert_equal false, import.has_header
-    assert_equal ["Column A", "Column B"], import.headers
-    assert_equal ["Colour", "Warehouse Bin"], import.sample_rows.first
+    assert_equal [ "Column A", "Column B" ], import.headers
+    assert_equal [ "Colour", "Warehouse Bin" ], import.sample_rows.first
     assert_equal 2, import.estimated_data_rows
+  end
+
+  test "rejects nil header confirmation" do
+    import = create_uncertain_import("Colour,Warehouse Bin\nWIDGET-1,4\n")
+    error = assert_raises(Imports::HeaderConfirmer::Error) do
+      Imports::HeaderConfirmer.new(import, has_header: nil).call
+    end
+    assert_match(/header row/i, error.message)
+    assert_equal "awaiting_header_confirmation", import.reload.state
   end
 
   private

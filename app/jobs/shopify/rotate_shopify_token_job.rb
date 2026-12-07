@@ -12,7 +12,7 @@ module Shopify
         client_id: config.api_key,
         client_secret: config.secret,
         refresh_token: params[:refresh_token],
-        access_token: @shop.shopify_token,
+        access_token: @shop.shopify_token
       }
 
       @response = Net::HTTP.post_form(uri, post_data)

@@ -27,9 +27,39 @@ class Imports::DialectDetectorTest < ActiveSupport::TestCase
     assert_equal ";", result.delimiter
   end
 
+  test "ignores trailing blank lines when detecting semicolon delimiter" do
+    result = detect("SKU;Qty\nA1;5\nB2;7\n\n\n")
+    assert result.success?, result.error
+    assert_equal ";", result.delimiter
+    assert_equal [ "SKU", "Qty" ], result.headers
+  end
+
+  test "column labels continue past Column Z" do
+    detector = Imports::DialectDetector.new(io: StringIO.new("1\n".b))
+    labels = detector.send(:column_labels, 28)
+    assert_equal "Column Z", labels[25]
+    assert_equal "Column AA", labels[26]
+    assert_equal "Column AB", labels[27]
+  end
+
+
+
   test "detects tab delimiter" do
     result = detect("SKU\tQuantity\nA\t2\n")
     assert_equal "\t", result.delimiter
+  end
+
+  test "detects semicolon when the 64KiB sample ends inside a quoted newline" do
+    csv = +"SKU;Note;Quantity\n"
+    csv << "PAD;ok;1\n" while csv.bytesize + 48 < 64.kilobytes
+    csv << "B;\""
+    csv << ("a" * [ 64.kilobytes - csv.bytesize - 2, 1 ].max)
+    csv << "\ninside-quote\";2\nC;ok;3\n"
+
+    result = detect(csv)
+    assert result.success?, result.error
+    assert_equal ";", result.delimiter
+    assert_equal [ "SKU", "Note", "Quantity" ], result.headers
   end
 
   test "windows-1252 assumed with warning" do
@@ -69,12 +99,12 @@ class Imports::DialectDetectorTest < ActiveSupport::TestCase
     assert result.success?
     assert_equal true, result.has_header
     assert_equal 3, result.estimated_data_rows
-    assert result.sample_rows.any? { |row| row.all?(&:blank?) || row == ["", "", ""] || row[0].blank? }
-    assert_equal ["A", "1", ""], result.sample_rows.first
+    assert result.sample_rows.any? { |row| row.all?(&:blank?) || row == [ "", "", "" ] || row[0].blank? }
+    assert_equal [ "A", "1", "" ], result.sample_rows.first
   end
 
   test "rejects files over max data rows" do
-    rows = ["SKU,Quantity"] + Array.new(5) { |i| "SKU#{i},#{i}" }
+    rows = [ "SKU,Quantity" ] + Array.new(5) { |i| "SKU#{i},#{i}" }
     result = Imports::DialectDetector.new(
       io: StringIO.new(rows.join("\n").b),
       max_data_rows: 3
@@ -99,7 +129,7 @@ class Imports::DialectDetectorTest < ActiveSupport::TestCase
   end
 
   test "counts every data row for full files within max bytes" do
-    rows = ["SKU,Quantity"] + Array.new(120) { |i| "SKU#{i},#{i}" }
+    rows = [ "SKU,Quantity" ] + Array.new(120) { |i| "SKU#{i},#{i}" }
     result = detect(rows.join("\n"))
     assert result.success?, result.error
     assert_equal 120, result.estimated_data_rows
