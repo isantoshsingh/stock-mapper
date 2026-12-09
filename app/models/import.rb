@@ -149,6 +149,25 @@ class Import < ApplicationRecord
     )
   end
 
+  # Single-flight claim for ReconcileJob while import remains needs_reconciliation.
+  def claim_reconcile_job!
+    token = SecureRandom.uuid
+    updated = self.class.where(id: id, state: "needs_reconciliation", apply_lock_token: nil).update_all(
+      apply_lock_token: token,
+      updated_at: Time.current
+    )
+    if updated == 1
+      reload
+      token
+    else
+      nil
+    end
+  end
+
+  def release_reconcile_job_claim!(token)
+    release_apply_job_claim!(token)
+  end
+
   private
 
   def belongs_to_shop_mapping

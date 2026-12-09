@@ -271,11 +271,16 @@ module Inventory
         error_message: "Apply halted: at least one inventory write needs reconciliation. Build a fresh preview after resolving uncertainty before applying again.",
         last_user_activity_at: Time.current
       )
+      enqueue_reconciliation! unless @shop.uninstalled?
       Result.new(
         success?: false,
         sync_log: @sync_log&.reload,
         error: @import.error_message
       )
+    end
+
+    def enqueue_reconciliation!
+      Inventory::ReconcileJob.perform_later(@import.id)
     end
 
     def claim_sending!(batch)

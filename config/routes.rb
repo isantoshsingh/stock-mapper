@@ -13,6 +13,7 @@ Rails.application.routes.draw do
       patch :mapping, action: :update_mapping
       post :preview
       post :apply
+      post :reconcile
       post :cancel
       get :exceptions_report
     end

@@ -52,4 +52,19 @@ class ImportsApplyControllerTest < ActionDispatch::IntegrationTest
     end
     assert_equal "matching", @import.reload.state
   end
+
+  test "reconcile enqueues job when import needs reconciliation" do
+    @import.update!(state: "needs_reconciliation")
+    assert_enqueued_with(job: Inventory::ReconcileJob) do
+      post reconcile_import_path(@import), headers: auth_headers
+    end
+    assert_redirected_to import_path(@import)
+  end
+
+  test "reconcile rejects imports not awaiting reconciliation" do
+    post reconcile_import_path(@import), headers: auth_headers
+    assert_redirected_to import_path(@import)
+    assert_match(/only available/i, flash[:alert])
+    assert_no_enqueued_jobs only: Inventory::ReconcileJob
+  end
 end

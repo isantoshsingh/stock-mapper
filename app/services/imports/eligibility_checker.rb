@@ -60,6 +60,11 @@ module Imports
       false
     end
 
+    # Read-only available quantity for reconciliation. Does not mutate import rows.
+    def read_available(inventory_item_gid)
+      evaluate(inventory_item_gid)
+    end
+
     private
 
     def evaluate(inventory_item_gid)

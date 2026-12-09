@@ -335,12 +335,15 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     }
     mutation = MutationStub.new([ mismatch, { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } } ])
 
-    result = Inventory::ApplyRunner.new(
-      @import,
-      mutation_client: mutation,
-      eligibility_client: EligibilityOk.new,
-      location_client: LocationOk.new
-    ).call
+    result = nil
+    assert_enqueued_with(job: Inventory::ReconcileJob) do
+      result = Inventory::ApplyRunner.new(
+        @import,
+        mutation_client: mutation,
+        eligibility_client: EligibilityOk.new,
+        location_client: LocationOk.new
+      ).call
+    end
 
     assert_not result.success?
     assert_equal "needs_reconciliation", @import.reload.state
