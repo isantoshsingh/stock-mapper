@@ -24,6 +24,12 @@ class Inventory::ReconcilerTest < ActiveSupport::TestCase
     end
   end
 
+  class FailingClient
+    def query(query:, variables:)
+      { "errors" => [ { "message" => "boom" } ] }
+    end
+  end
+
   setup do
     @shop = shops(:one)
     @import = @shop.imports.create!(
@@ -63,7 +69,7 @@ class Inventory::ReconcilerTest < ActiveSupport::TestCase
       location_gid: @import.preview_location_gid,
       location_name: @import.preview_location_name,
       normalization_rules: {},
-      counts: {},
+      counts: { "likely_applied" => 0 },
       started_at: Time.current,
       finished_at: Time.current
     )
@@ -107,15 +113,19 @@ class Inventory::ReconcilerTest < ActiveSupport::TestCase
     assert_not @import.can_apply?
     assert_equal @original_key, @batch.reload.idempotency_key
     assert_equal @original_payload, @batch.payload
+    assert_equal "needs_reconciliation", @batch.state
     assert_equal 1, @sync_log.reload.counts["likely_applied"]
+    assert_match(/Reconciliation finished/i, @import.error_message)
   end
 
-  test "marks failed when available still equals preview" do
+  test "leaves unresolved when available still equals preview" do
     result = Inventory::Reconciler.new(@import, eligibility_client: AvailableClient.new(3)).call
 
     assert result.success?, result.error
-    assert_equal "failed", @row.reload.apply_outcome
-    assert_match(/did not apply/i, @row.apply_reason)
+    assert_equal 0, result.reconciled
+    assert_equal 1, result.unresolved
+    assert_equal "needs_reconciliation", @row.reload.apply_outcome
+    assert_match(/still equals preview/i, @row.apply_reason)
     assert_equal @original_key, @batch.reload.idempotency_key
     assert_equal @original_payload, @batch.payload
   end
@@ -131,6 +141,77 @@ class Inventory::ReconcilerTest < ActiveSupport::TestCase
     assert_equal @original_key, @batch.reload.idempotency_key
   end
 
+  test "leaves unresolved when proposed equals preview" do
+    @row.update!(proposed_quantity: 3, preview_available_quantity: 3)
+
+    result = Inventory::Reconciler.new(@import, eligibility_client: AvailableClient.new(3)).call
+
+    assert result.success?, result.error
+    assert_equal 0, result.reconciled
+    assert_equal 1, result.unresolved
+    assert_equal "needs_reconciliation", @row.reload.apply_outcome
+    assert_match(/indistinguishable/i, @row.apply_reason)
+  end
+
+  test "records read failure reason when Shopify available cannot be read" do
+    result = Inventory::Reconciler.new(@import, eligibility_client: FailingClient.new).call
+
+    assert result.success?, result.error
+    assert_equal 1, result.unresolved
+    assert_equal "needs_reconciliation", @row.reload.apply_outcome
+    assert_match(/could not read/i, @row.apply_reason)
+  end
+
+  test "empty re-run keeps prior banner" do
+    @row.update!(apply_outcome: "likely_applied", apply_reason: "done")
+    @import.update!(error_message: "Reconciliation finished (1 row(s) resolved). Build a fresh preview before applying again.")
+
+    result = Inventory::Reconciler.new(@import, eligibility_client: AvailableClient.new(9)).call
+
+    assert result.success?, result.error
+    assert_equal 0, result.reconciled
+    assert_equal 0, result.unresolved
+    assert_match(/Reconciliation finished \(1 row/i, @import.reload.error_message)
+  end
+
+  test "aborts final writes if import leaves needs_reconciliation" do
+    @import.update!(state: "matching")
+
+    result = Inventory::Reconciler.new(@import, eligibility_client: AvailableClient.new(9)).call
+
+    assert_not result.success?
+    assert_match(/not awaiting reconciliation/i, result.error)
+  end
+
+  test "does not stamp banner after preview claims the import mid-run" do
+    prior_banner = @import.error_message
+    import = @import
+    flipping_client = Object.new
+    flipping_client.define_singleton_method(:query) do |query:, variables:|
+      import.update_columns(state: "matching", error_message: prior_banner, updated_at: Time.current)
+      {
+        "data" => {
+          "inventoryItem" => {
+            "id" => variables[:id],
+            "tracked" => true,
+            "inventoryLevel" => {
+              "id" => "lvl",
+              "quantities" => [ { "name" => "available", "quantity" => 9 } ]
+            }
+          }
+        }
+      }
+    end
+
+    result = Inventory::Reconciler.new(@import, eligibility_client: flipping_client).call
+
+    assert_not result.success?
+    assert_match(/left reconciliation/i, result.error)
+    assert_equal "matching", @import.reload.state
+    assert_equal prior_banner, @import.error_message
+    assert_equal 0, @sync_log.reload.counts["likely_applied"]
+  end
+
   test "skips reconciliation when shop is uninstalled" do
     @shop.mark_uninstalled!
 
@@ -141,8 +222,9 @@ class Inventory::ReconcilerTest < ActiveSupport::TestCase
     assert_equal "needs_reconciliation", @row.reload.apply_outcome
   end
 
-  test "does not touch abandoned uninstall batches" do
+  test "bookkeeps abandoned uninstall batches without Shopify write inference" do
     @batch.update!(state: "needs_reconciliation_abandoned")
+    @row.update!(apply_outcome: nil, apply_reason: nil)
 
     result = Inventory::Reconciler.new(@import, eligibility_client: AvailableClient.new(9)).call
 
