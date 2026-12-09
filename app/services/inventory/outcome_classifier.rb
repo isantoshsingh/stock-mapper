@@ -29,8 +29,10 @@ module Inventory
 
         return Result.new(classification: :unknown, message: messages) if codes.include?("INTERNAL_SERVER_ERROR")
         return Result.new(classification: :transient, message: messages) if codes.include?("THROTTLED")
+        # Expired offline token often arrives as HTTP 200 + top-level ACCESS_DENIED.
+        # Same path as HTTP 401: refresh once, then same-key retry (PRODUCT_SPEC §4.4.4).
         if codes.include?("ACCESS_DENIED") || messages.match?(/ACCESS_DENIED|Access denied|Unauthorized/i)
-          return Result.new(classification: :failed, message: messages)
+          return Result.new(classification: :auth_refresh, message: messages)
         end
 
         return Result.new(classification: :unknown, message: messages)
@@ -49,6 +51,8 @@ module Inventory
       return Result.new(classification: :transient, message: messages) if codes.include?("IDEMPOTENCY_CONCURRENT_REQUEST")
       return Result.new(classification: :needs_reconciliation, message: messages) if codes.include?("IDEMPOTENCY_KEY_PARAMETER_MISMATCH")
       return Result.new(classification: :needs_reconciliation, message: messages) if codes.include?("IDEMPOTENCY_PREVIOUS_ATTEMPT_FAILED")
+      # Mutation userErrors ACCESS_DENIED is treated as permanent permission failure
+      # (e.g. missing scope), not token expiry.
       return Result.new(classification: :failed, message: messages) if codes.include?("ACCESS_DENIED")
 
       Result.new(classification: :failed, message: messages)
