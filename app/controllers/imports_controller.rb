@@ -7,7 +7,7 @@ class ImportsController < AuthenticatedController
 
   before_action :set_import, only: %i[
     show confirm_header update_dialect mapping update_mapping
-    preview apply cancel exceptions_report
+    preview apply reconcile cancel exceptions_report
   ]
 
   def index
@@ -126,6 +126,18 @@ class ImportsController < AuthenticatedController
 
     Inventory::ApplyJob.perform_later(@import.id)
     redirect_to import_path(@import), notice: "Apply started. Inventory writes run in the background."
+  end
+
+  def reconcile
+    @import.touch_user_activity!
+
+    unless @import.needs_reconciliation?
+      redirect_to import_path(@import), alert: "Reconciliation is only available when apply outcomes are uncertain."
+      return
+    end
+
+    Inventory::ReconcileJob.perform_later(@import.id)
+    redirect_to import_path(@import), notice: "Reconciliation started. Reload shortly for updated outcomes."
   end
 
   def cancel

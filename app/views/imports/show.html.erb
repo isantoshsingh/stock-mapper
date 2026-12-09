@@ -57,6 +57,9 @@
 <% if @import.needs_reconciliation? %>
   <s-banner tone="critical" heading="Reconciliation required">
     <%= @import.error_message.presence || "An inventory write needs reconciliation. Do not apply again until you build a fresh preview." %>
+    <%= form_with url: reconcile_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
+      <s-button type="submit" variant="secondary">Check Shopify quantities</s-button>
+    <% end %>
     <%= form_with url: preview_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
       <s-button type="submit" variant="primary">Build fresh preview</s-button>
     <% end %>
