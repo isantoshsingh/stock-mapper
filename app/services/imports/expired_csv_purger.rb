@@ -10,11 +10,10 @@ module Imports
 
     def call
       purged = 0
-      Import.csv_retention_expired(as_of: @as_of).find_each do |import|
-        next if import.csv_purged?
-
-        purge!(import)
-        purged += 1
+      Import.csv_retention_expired(as_of: @as_of).with_csv_payload.find_each do |import|
+        purged += 1 if purge!(import)
+      rescue StandardError => e
+        Rails.logger.error("[ExpiredCsvPurger] import=#{import.id} #{e.class}: #{e.message}")
       end
       purged
     end
@@ -22,17 +21,27 @@ module Imports
     private
 
     def purge!(import)
-      import.source_file.purge if import.source_file.attached?
+      attachment_to_purge = nil
 
       Import.transaction do
-        import.import_rows.delete_all
-        import.update_columns(
+        locked = Import.lock.find_by(id: import.id)
+        return false if locked.nil?
+        # Recheck under lock so concurrent touch_user_activity! / apply keeps the import.
+        return false unless locked.csv_retention_expired?(as_of: @as_of)
+        return false if locked.csv_purged?
+
+        attachment_to_purge = locked.source_file.attachment
+        locked.import_rows.delete_all
+        locked.update_columns(
           sample_rows: [],
           byte_size: nil,
           content_type: nil,
           updated_at: Time.current
         )
       end
+
+      attachment_to_purge&.purge
+      true
     end
   end
 end

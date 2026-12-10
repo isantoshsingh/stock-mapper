@@ -10,14 +10,31 @@ module SyncLogs
     def call
       purged = 0
       SyncLog.retention_expired(as_of: @as_of).find_each do |sync_log|
-        Import.where(active_sync_log_id: sync_log.id).update_all(
+        purged += 1 if purge!(sync_log)
+      rescue StandardError => e
+        Rails.logger.error("[ExpiredPurger] sync_log=#{sync_log.id} #{e.class}: #{e.message}")
+      end
+      purged
+    end
+
+    private
+
+    def purge!(sync_log)
+      SyncLog.transaction do
+        locked = SyncLog.lock.find_by(id: sync_log.id)
+        return false if locked.nil?
+        return false unless locked.created_at < (@as_of - SyncLog::RETENTION)
+
+        Import.where(active_sync_log_id: locked.id).update_all(
           active_sync_log_id: nil,
           updated_at: Time.current
         )
-        sync_log.destroy!
-        purged += 1
+        # Avoid dependent: :destroy loading huge associations into memory.
+        SyncBatch.where(sync_log_id: locked.id).delete_all
+        SyncLogRow.where(sync_log_id: locked.id).delete_all
+        locked.delete
       end
-      purged
+      true
     end
   end
 end

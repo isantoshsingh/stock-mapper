@@ -29,20 +29,36 @@ class Import < ApplicationRecord
   validate :belongs_to_shop_mapping
 
   scope :for_shop, ->(shop) { where(shop_id: shop.id) }
-  # F10: CSV + staged rows expire 30 days after last meaningful user activity.
-  scope :csv_retention_expired, ->(as_of: Time.current) {
-    where("COALESCE(last_user_activity_at, created_at) < ?", as_of - 30.days)
-  }
-
   STALE_APPLYING_AFTER = 2.hours
   CSV_RETENTION = 30.days
+
+  # F10: CSV + staged rows expire 30 days after last meaningful user activity.
+  scope :csv_retention_expired, ->(as_of: Time.current) {
+    where("COALESCE(imports.last_user_activity_at, imports.created_at) < ?", as_of - CSV_RETENTION)
+  }
+  # Skip already-purged shells so daily scans stay bounded.
+  scope :with_csv_payload, -> {
+    left_joins(:source_file_attachment)
+      .where(
+        <<~SQL.squish
+          active_storage_attachments.id IS NOT NULL
+          OR EXISTS (SELECT 1 FROM import_rows WHERE import_rows.import_id = imports.id)
+          OR COALESCE(jsonb_array_length(sample_rows), 0) > 0
+        SQL
+      )
+  }
 
   def touch_user_activity!
     update_column(:last_user_activity_at, Time.current)
   end
 
   def csv_purged?
-    !source_file.attached? && import_rows.empty? && Array(sample_rows).empty?
+    !source_file.attached? && !import_rows.exists? && Array(sample_rows).empty?
+  end
+
+  def csv_retention_expired?(as_of: Time.current)
+    anchor = last_user_activity_at || created_at
+    anchor.present? && anchor < (as_of - CSV_RETENTION)
   end
 
   def dialect_warning_list

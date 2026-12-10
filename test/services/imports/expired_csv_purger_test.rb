@@ -63,6 +63,32 @@ class Imports::ExpiredCsvPurgerTest < ActiveSupport::TestCase
     assert_equal 1, @import.import_rows.count
   end
 
+  test "uses created_at when last_user_activity_at is nil" do
+    @import.update_columns(last_user_activity_at: nil, created_at: 40.days.ago, updated_at: 40.days.ago)
+
+    assert_equal 1, Imports::ExpiredCsvPurger.new.call
+    assert_not @import.reload.source_file.attached?
+  end
+
+  test "respects as_of boundary around CSV_RETENTION" do
+    anchor = 20.days.ago
+    @import.update!(last_user_activity_at: anchor)
+
+    assert_equal 0, Imports::ExpiredCsvPurger.new(as_of: anchor + 29.days).call
+    assert @import.reload.source_file.attached?
+
+    assert_equal 1, Imports::ExpiredCsvPurger.new(as_of: anchor + 31.days).call
+    assert_not @import.reload.source_file.attached?
+  end
+
+  test "does not purge when activity is refreshed before delete" do
+    @import.update!(last_user_activity_at: Time.current)
+
+    assert_equal 0, Imports::ExpiredCsvPurger.new.call
+    assert @import.reload.source_file.attached?
+    assert_equal 1, @import.import_rows.count
+  end
+
   test "is idempotent and still runs for uninstalled shops" do
     @shop.mark_uninstalled!
 

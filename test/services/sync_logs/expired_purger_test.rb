@@ -69,4 +69,12 @@ class SyncLogs::ExpiredPurgerTest < ActiveSupport::TestCase
     assert_equal 1, SyncLogs::ExpiredPurger.new.call
     assert_equal 0, SyncLogs::ExpiredPurger.new.call
   end
+
+  test "still purges expired logs for uninstalled shops" do
+    @shop.mark_uninstalled!
+
+    assert_equal 1, SyncLogs::ExpiredPurger.new.call
+    assert_not SyncLog.exists?(@old_log.id)
+    assert SyncLog.exists?(@fresh_log.id)
+  end
 end
