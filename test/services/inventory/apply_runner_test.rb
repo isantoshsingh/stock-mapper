@@ -383,13 +383,13 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     assert_equal "applied", @row.reload.apply_outcome
   end
 
-  test "top-level GraphQL ACCESS_DENIED refreshes token once then same-key retries" do
+  test "top-level GraphQL ACCESS_DENIED is terminal without token refresh" do
     refreshes = 0
     refresher = ->(_shop) { refreshes += 1 }
     denied = {
       "errors" => [
         {
-          "message" => "Access denied for inventorySetQuantities field.",
+          "message" => "Access denied for inventorySetQuantities field. Required access: `write_inventory` access scope.",
           "extensions" => { "code" => "ACCESS_DENIED" }
         }
       ]
@@ -399,7 +399,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
       { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } }
     ])
 
-    result = Inventory::ApplyRunner.new(
+    Inventory::ApplyRunner.new(
       @import,
       mutation_client: mutation,
       eligibility_client: EligibilityOk.new,
@@ -407,37 +407,9 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
       token_refresher: refresher
     ).call
 
-    assert result.success?, result.error
-    assert_equal 1, refreshes
-    assert_equal 2, mutation.calls
-    assert_equal 1, mutation.keys.uniq.size
-    assert_equal "applied", @row.reload.apply_outcome
-  end
-
-  test "top-level ACCESS_DENIED after failed refresh is terminal without eight retries" do
-    refresher = ->(_shop) { raise "refresh blew up" }
-    denied = {
-      "errors" => [
-        {
-          "message" => "Access denied for inventorySetQuantities field.",
-          "extensions" => { "code" => "ACCESS_DENIED" }
-        }
-      ]
-    }
-    mutation = MutationStub.new([ denied, denied, denied, denied ])
-
-    result = Inventory::ApplyRunner.new(
-      @import,
-      mutation_client: mutation,
-      eligibility_client: EligibilityOk.new,
-      location_client: LocationOk.new,
-      token_refresher: refresher
-    ).call
-
-    assert result.success? || result.error.present?
+    assert_equal 0, refreshes
     assert_equal 1, mutation.calls
     assert_equal "failed", @row.reload.apply_outcome
-    assert_not_equal "needs_reconciliation", @row.apply_outcome
   end
 
   test "userErrors ACCESS_DENIED is terminal without token refresh" do
@@ -455,7 +427,7 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
       }
     ])
 
-    result = Inventory::ApplyRunner.new(
+    Inventory::ApplyRunner.new(
       @import,
       mutation_client: mutation,
       eligibility_client: EligibilityOk.new,

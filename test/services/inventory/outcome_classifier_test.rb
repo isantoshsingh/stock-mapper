@@ -24,7 +24,23 @@ class Inventory::OutcomeClassifierTest < ActiveSupport::TestCase
     assert_equal :transient, result.classification
   end
 
-  test "classifies top-level ACCESS_DENIED as auth_refresh" do
+  test "classifies top-level ACCESS_DENIED missing scope as failed" do
+    result = Inventory::OutcomeClassifier.call(
+      Inventory::MutationClient::Response.new(
+        body: {
+          "errors" => [
+            {
+              "message" => "Access denied for inventorySetQuantities field. Required access: `write_inventory` access scope.",
+              "extensions" => { "code" => "ACCESS_DENIED" }
+            }
+          ]
+        }
+      )
+    )
+    assert_equal :failed, result.classification
+  end
+
+  test "classifies top-level ACCESS_DENIED without required-access wording as failed" do
     result = Inventory::OutcomeClassifier.call(
       Inventory::MutationClient::Response.new(
         body: {
@@ -37,20 +53,7 @@ class Inventory::OutcomeClassifierTest < ActiveSupport::TestCase
         }
       )
     )
-    assert_equal :auth_refresh, result.classification
-  end
-
-  test "classifies top-level Access denied message without code as auth_refresh" do
-    result = Inventory::OutcomeClassifier.call(
-      Inventory::MutationClient::Response.new(
-        body: {
-          "errors" => [
-            { "message" => "Access denied for inventorySetQuantities field." }
-          ]
-        }
-      )
-    )
-    assert_equal :auth_refresh, result.classification
+    assert_equal :failed, result.classification
   end
 
   test "classifies userErrors ACCESS_DENIED as failed" do
