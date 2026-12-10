@@ -88,6 +88,55 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/own\.csv|Dialect|Encoding/, response.body)
   end
 
+  test "preview show abbreviates variant gid and paginates past 200" do
+    import = @shop.imports.create!(
+      state: "preview_ready",
+      headers: [ "SKU", "Quantity" ],
+      encoding: "UTF-8",
+      delimiter: ",",
+      has_header: true,
+      preview_built_at: Time.current,
+      preview_location_gid: "gid://shopify/Location/1",
+      preview_location_name: "Main",
+      matched_count: 201,
+      unmatched_count: 0,
+      ambiguous_count: 0,
+      invalid_count: 0,
+      eligible_count: 201,
+      distinct_sku_count: 201
+    )
+    201.times do |i|
+      import.import_rows.create!(
+        shop: @shop,
+        row_number: i + 1,
+        original_sku: "SKU#{i + 1}",
+        original_quantity: "1",
+        normalized_sku: "sku#{i + 1}",
+        status: "matched",
+        product_title: "Product #{i + 1}",
+        variant_title: "Default",
+        variant_gid: "gid://shopify/ProductVariant/#{10_000 + i}",
+        preview_available_quantity: 0,
+        proposed_quantity: 1
+      )
+    end
+
+    get import_path(import), headers: auth_headers
+    assert_response :success
+    assert_includes @response.body, "matched 201"
+    assert_includes @response.body, "Showing 200 of 201 rows"
+    assert_includes @response.body, "Load more"
+    assert_includes @response.body, 'title="gid://shopify/ProductVariant/10000"'
+    assert_includes @response.body, ">10000<"
+    assert_not_includes @response.body, ">10200<"
+
+    get import_path(import, rows: 400), headers: auth_headers
+    assert_response :success
+    assert_includes @response.body, "Showing 201 of 201 rows"
+    assert_not_includes @response.body, "Load more"
+    assert_includes @response.body, ">10200<"
+  end
+
   test "confirm_header is shop-scoped" do
     other_import = @other.imports.create!(
       state: "awaiting_header_confirmation",

@@ -5,6 +5,9 @@ class ImportsController < AuthenticatedController
 
   layout "embedded_app"
 
+  PREVIEW_ROWS_PAGE = 200
+  PREVIEW_ROWS_MAX = 2_000
+
   before_action :set_import, only: %i[
     show confirm_header update_dialect mapping update_mapping
     preview apply reconcile cancel exceptions_report sync_log_report
@@ -32,7 +35,11 @@ class ImportsController < AuthenticatedController
 
   def show
     @import.touch_user_activity!
-    @import_rows = @import.import_rows.order(:row_number).limit(200) if @import.preview_ready? || @import.state == "applied"
+    if @import.preview_ready? || %w[applied applying].include?(@import.state)
+      @import_rows_total = @import.import_rows.count
+      @import_rows_limit = preview_rows_limit
+      @import_rows = @import.import_rows.order(:row_number).limit(@import_rows_limit)
+    end
     @sync_log = @import.sync_logs.order(created_at: :desc).first if @import.state == "applied"
   end
 
@@ -186,6 +193,14 @@ class ImportsController < AuthenticatedController
 
   def set_import
     @import = current_shop.imports.find(params[:id])
+  end
+
+  def preview_rows_limit
+    requested = params[:rows].to_i
+    base = requested.positive? ? requested : PREVIEW_ROWS_PAGE
+    # Grow in page-sized steps; never below one page or above the hard cap.
+    stepped = ((base + PREVIEW_ROWS_PAGE - 1) / PREVIEW_ROWS_PAGE) * PREVIEW_ROWS_PAGE
+    stepped.clamp(PREVIEW_ROWS_PAGE, PREVIEW_ROWS_MAX)
   end
 
   # Unticked checkboxes omit the param; Boolean.cast(nil) is nil and violates null: false columns.

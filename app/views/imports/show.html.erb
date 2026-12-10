@@ -146,11 +146,15 @@
 
   <% if @import_rows.present? %>
     <s-section heading="Preview rows">
+      <s-paragraph>
+        Showing <%= @import_rows.size %> of <%= @import_rows_total %> rows
+      </s-paragraph>
       <s-table>
         <s-table-header-row>
           <s-table-header>Row</s-table-header>
           <s-table-header>CSV SKU</s-table-header>
           <s-table-header>Product / variant</s-table-header>
+          <s-table-header>Variant</s-table-header>
           <s-table-header>Current available</s-table-header>
           <s-table-header>Proposed</s-table-header>
           <s-table-header>Status</s-table-header>
@@ -161,6 +165,11 @@
             <s-table-cell><%= row.row_number %></s-table-cell>
             <s-table-cell><%= row.original_sku %></s-table-cell>
             <s-table-cell><%= [row.product_title, row.variant_title].compact.join(" / ") %></s-table-cell>
+            <s-table-cell>
+              <% if row.variant_gid.present? %>
+                <span title="<%= row.variant_gid %>"><%= abbreviated_gid(row.variant_gid) %></span>
+              <% end %>
+            </s-table-cell>
             <s-table-cell><%= row.preview_available_quantity %></s-table-cell>
             <s-table-cell><%= row.proposed_quantity %></s-table-cell>
             <s-table-cell><%= row.status %><%= " - #{row.reason}" if row.reason.present? %></s-table-cell>
@@ -168,6 +177,11 @@
           </s-table-row>
         <% end %>
       </s-table>
+      <% if @import_rows_total > @import_rows_limit %>
+        <s-button href="<%= import_path(@import, rows: @import_rows_limit + ImportsController::PREVIEW_ROWS_PAGE) %>" variant="secondary">
+          Load more
+        </s-button>
+      <% end %>
     </s-section>
   <% end %>
 
