@@ -29,11 +29,20 @@ class Import < ApplicationRecord
   validate :belongs_to_shop_mapping
 
   scope :for_shop, ->(shop) { where(shop_id: shop.id) }
+  # F10: CSV + staged rows expire 30 days after last meaningful user activity.
+  scope :csv_retention_expired, ->(as_of: Time.current) {
+    where("COALESCE(last_user_activity_at, created_at) < ?", as_of - 30.days)
+  }
 
   STALE_APPLYING_AFTER = 2.hours
+  CSV_RETENTION = 30.days
 
   def touch_user_activity!
     update_column(:last_user_activity_at, Time.current)
+  end
+
+  def csv_purged?
+    !source_file.attached? && import_rows.empty? && Array(sample_rows).empty?
   end
 
   def dialect_warning_list

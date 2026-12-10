@@ -7,8 +7,8 @@
 
 | Data | Retention |
 |---|---|
-| Uploaded CSV + staged import rows | 30 days after `last_user_activity_at` on that import (scheduled purge is Gate C) |
-| Sync logs + sync log rows | Up to 12 months from creation |
+| Uploaded CSV + staged import rows | 30 days after `last_user_activity_at` on that import (`Imports::PurgeExpiredCsvJob`) |
+| Sync logs + sync log rows | Up to 12 months from creation (`SyncLogs::PurgeExpiredJob`) |
 | Supplier mappings, location settings, SKU index | Retained while useful for the merchant; subject to redact |
 
 Meaningful user activity (opens import, mapping, apply, report download) updates `last_user_activity_at`. Background polling and automatic retries must not extend retention indefinitely.
