@@ -24,12 +24,17 @@ module Inventory
       body = @response.body
       top_errors = Array(body["errors"])
       if top_errors.any?
-        codes = top_errors.flat_map { |e| Array(e.dig("extensions", "code") || e["code"]) }.compact
+        codes = top_errors.flat_map { |e| Array(e.dig("extensions", "code") || e["code"]) }.compact.map(&:to_s)
         messages = top_errors.map { |e| e["message"] }.join("; ")
 
         return Result.new(classification: :unknown, message: messages) if codes.include?("INTERNAL_SERVER_ERROR")
         return Result.new(classification: :transient, message: messages) if codes.include?("THROTTLED")
-        if codes.include?("ACCESS_DENIED") || messages.match?(/ACCESS_DENIED|Access denied|Unauthorized/i)
+        # Shopify: expired/invalid credentials → HTTP 401.
+        # Top-level ACCESS_DENIED on HTTP 200 means the token is valid but lacks scope
+        # or the staff user lacks permission — refresh cannot fix that.
+        # https://shopify.dev/docs/api/usage/response-codes
+        # https://shopify.dev/docs/apps/build/authentication-authorization/manage-access-scopes
+        if access_denied_signal?(codes, messages)
           return Result.new(classification: :failed, message: messages)
         end
 
@@ -56,10 +61,15 @@ module Inventory
 
     private
 
+    def access_denied_signal?(codes, messages)
+      codes.include?("ACCESS_DENIED") || messages.match?(/ACCESS_DENIED|Access denied|Unauthorized/i)
+    end
+
     def classify_http_status(code)
       status = Integer(code)
       case status
       when 401
+        # PRODUCT_SPEC §4.4.4: expired offline token → serialize refresh, same-key retry.
         Result.new(classification: :auth_refresh, message: "HTTP 401 Unauthorized")
       when 429
         Result.new(classification: :transient, message: "HTTP 429 Too Many Requests")
