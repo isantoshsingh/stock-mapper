@@ -13,12 +13,18 @@ module ShopifyWebhookJob
       )
       return unless claimed
 
-      perform_later(
-        topic: data.topic,
-        shop_domain: data.shop,
-        webhook: data.body,
-        webhook_id: data.webhook_id
-      )
+      begin
+        perform_later(
+          topic: data.topic,
+          shop_domain: data.shop,
+          webhook: data.body,
+          webhook_id: data.webhook_id
+        )
+      rescue StandardError
+        # Release the claim so Shopify can retry this webhook_id successfully.
+        ProcessedWebhook.release!(data.webhook_id)
+        raise
+      end
     end
   end
 end

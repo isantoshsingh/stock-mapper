@@ -13,4 +13,17 @@ class ProcessedWebhook < ApplicationRecord
   rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
     false
   end
+
+  def self.release!(webhook_id)
+    return if webhook_id.blank?
+
+    where(webhook_id: webhook_id).delete_all
+  end
+
+  def self.forget_shop!(shop_domain)
+    return if shop_domain.blank?
+
+    where(shop_domain: shop_domain).delete_all
+  end
 end
+
