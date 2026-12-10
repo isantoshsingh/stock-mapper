@@ -1,20 +1,14 @@
-class CustomersRedactJob < ActiveJob::Base
+# frozen_string_literal: true
+
+class CustomersRedactJob < ApplicationJob
   extend ShopifyAPI::Webhooks::WebhookHandler
+  include ShopifyWebhookJob
 
-  def self.handle(topic:, shop:, body:, webhook_id:, api_version:)
-    perform_later(topic: topic, shop_domain: shop, webhook: body)
-  end
-
-  def perform(topic:, shop_domain:, webhook:)
-    shop = Shop.find_by(shopify_domain: shop_domain)
-
-    if shop.nil?
-      logger.error("#{self.class} failed: cannot find shop with domain '#{shop_domain}'")
-
-      raise ActiveRecord::RecordNotFound, "Shop Not Found"
-    end
-
-    shop.with_shopify_session do
-    end
+  # App does not store customer/order PII — acknowledge with a no-op.
+  def perform(topic:, shop_domain:, webhook:, webhook_id: nil)
+    logger.info(
+      "#{self.class} no-op for shop '#{shop_domain}' webhook_id=#{webhook_id} " \
+      "(no customer data stored)"
+    )
   end
 end
