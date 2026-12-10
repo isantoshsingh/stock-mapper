@@ -20,4 +20,13 @@ class Mappings::FingerprintTest < ActiveSupport::TestCase
     b = Mappings::Fingerprint.call(headers: [ "SKU", "Qty", "Extra" ], has_header: true)
     assert_not_equal a, b
   end
+
+  test "duplicate header labels keep position in fingerprint" do
+    a = Mappings::Fingerprint.call(headers: [ "SKU", "Qty", "Qty" ], has_header: true)
+    b = Mappings::Fingerprint.call(headers: [ "SKU", "Qty", "Qty" ], has_header: true)
+    c = Mappings::Fingerprint.call(headers: [ "SKU", "Qty", "On Hand" ], has_header: true)
+    assert_equal a, b
+    assert_not_equal a, c
+  end
 end
+

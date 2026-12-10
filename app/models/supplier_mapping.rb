@@ -11,6 +11,13 @@ class SupplierMapping < ApplicationRecord
   private
 
   def columns_must_differ
+    if sku_column_index.present? && quantity_column_index.present?
+      if sku_column_index == quantity_column_index
+        errors.add(:quantity_column, "must be different from SKU column")
+      end
+      return
+    end
+
     return if sku_column.blank? || quantity_column.blank?
     return if sku_column != quantity_column
 

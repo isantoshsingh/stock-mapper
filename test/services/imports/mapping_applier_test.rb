@@ -75,4 +75,33 @@ class Imports::MappingApplierTest < ActiveSupport::TestCase
     assert_equal "mapped", @import.reload.state
     assert_equal true, @import.strip_dashes
   end
+
+  test "duplicate header names can be selected by index" do
+    @import.update!(headers: [ "SKU", "Qty", "Qty" ])
+    result = Imports::MappingApplier.new(
+      @import,
+      supplier_name: "Dup Qty",
+      sku_column_index: 0,
+      quantity_column_index: 2
+    ).call
+
+    assert result.success?, result.error
+    @import.reload
+    assert_equal 0, @import.sku_column_index
+    assert_equal 2, @import.quantity_column_index
+    assert_equal "Qty", @import.quantity_column
+    assert_equal 2, @import.supplier_mapping.quantity_column_index
+  end
+
+  test "rejects identical column indexes" do
+    @import.update!(headers: [ "SKU", "Qty", "Qty" ])
+    result = Imports::MappingApplier.new(
+      @import,
+      supplier_name: "Dup Qty",
+      sku_column_index: 1,
+      quantity_column_index: 1
+    ).call
+
+    assert_not result.success?
+  end
 end

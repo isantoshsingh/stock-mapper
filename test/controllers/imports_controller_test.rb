@@ -169,8 +169,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
       patch mapping_import_path(import),
         params: {
           supplier_name: "Acme",
-          sku_column: "SKU",
-          quantity_column: "Quantity"
+          sku_column_index: "0",
+          quantity_column_index: "1"
         },
         headers: auth_headers
     end
@@ -178,6 +178,8 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     import.reload
     assert_equal "mapped", import.state
+    assert_equal 0, import.sku_column_index
+    assert_equal 1, import.quantity_column_index
     assert_equal false, import.strip_leading_zeros
     assert_equal false, import.strip_dashes
   end

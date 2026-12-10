@@ -11,9 +11,24 @@ module Mappings
       shop.supplier_mappings
         .where(fingerprint: fingerprint)
         .order(updated_at: :desc, id: :asc)
-        .detect do |mapping|
-          header_list.include?(mapping.sku_column) && header_list.include?(mapping.quantity_column)
-        end
+        .detect { |mapping| compatible?(mapping, header_list) }
     end
+
+    def self.compatible?(mapping, header_list)
+      if mapping.sku_column_index.present? && mapping.quantity_column_index.present?
+        sku_i = mapping.sku_column_index
+        qty_i = mapping.quantity_column_index
+        return false unless sku_i.between?(0, header_list.length - 1)
+        return false unless qty_i.between?(0, header_list.length - 1)
+        return false if sku_i == qty_i
+
+        header_list[sku_i].to_s == mapping.sku_column.to_s &&
+          header_list[qty_i].to_s == mapping.quantity_column.to_s
+      else
+        # Legacy templates without indices: name presence only (first-match staging).
+        header_list.include?(mapping.sku_column) && header_list.include?(mapping.quantity_column)
+      end
+    end
+    private_class_method :compatible?
   end
 end

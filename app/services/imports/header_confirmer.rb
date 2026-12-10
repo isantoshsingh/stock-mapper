@@ -50,6 +50,8 @@ module Imports
         supplier_name: nil,
         sku_column: nil,
         quantity_column: nil,
+        sku_column_index: nil,
+        quantity_column_index: nil,
         last_user_activity_at: Time.current,
         error_message: nil
       )
@@ -66,6 +68,8 @@ module Imports
           supplier_name: mapping.name,
           sku_column: mapping.sku_column,
           quantity_column: mapping.quantity_column,
+          sku_column_index: mapping.sku_column_index,
+          quantity_column_index: mapping.quantity_column_index,
           strip_leading_zeros: mapping.strip_leading_zeros,
           strip_dashes: mapping.strip_dashes,
           mapping_reused: true,
