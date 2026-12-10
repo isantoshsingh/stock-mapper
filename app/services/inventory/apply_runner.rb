@@ -208,7 +208,11 @@ module Inventory
             mark_needs_reconciliation!(batch, row, outcome.message)
             break
           end
-          sleep_backoff(batch.attempts, outcome.classification)
+          sleep_backoff(
+            batch.attempts,
+            outcome.classification,
+            retry_after_seconds: outcome.retry_after_seconds
+          )
         else
           mark_needs_reconciliation!(batch, row, outcome.message)
           break
@@ -305,14 +309,18 @@ module Inventory
       )
     end
 
-    def sleep_backoff(attempts, classification)
+    def sleep_backoff(attempts, classification, retry_after_seconds: nil)
       return if ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] == "1"
 
-      base = if classification == :transient
+      base = if retry_after_seconds.present?
+        Float(retry_after_seconds)
+      elsif classification == :transient
         [ 0.5 * (2**(attempts - 1)), 30.0 ].min
       else
         [ 0.25 * (2**(attempts - 1)), 10.0 ].min
       end
+      # Cap a single sleep so the 2-hour retry window can still be re-checked.
+      base = [ [ base, 0.25 ].max, 60.0 ].min
       jitter = rand * base * 0.25
       sleep(base + jitter)
     end

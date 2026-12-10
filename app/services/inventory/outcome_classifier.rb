@@ -2,7 +2,7 @@
 
 module Inventory
   class OutcomeClassifier
-    Result = Struct.new(:classification, :message, keyword_init: true)
+    Result = Struct.new(:classification, :message, :retry_after_seconds, keyword_init: true)
 
     def self.call(response)
       new(response).call
@@ -28,7 +28,14 @@ module Inventory
         messages = top_errors.map { |e| e["message"] }.join("; ")
 
         return Result.new(classification: :unknown, message: messages) if codes.include?("INTERNAL_SERVER_ERROR")
-        return Result.new(classification: :transient, message: messages) if codes.include?("THROTTLED")
+        if codes.include?("THROTTLED")
+          # PRODUCT_SPEC §4.4.4: back off using Shopify restore rate.
+          return Result.new(
+            classification: :transient,
+            message: messages,
+            retry_after_seconds: throttle_wait_seconds(top_errors, body)
+          )
+        end
         # Shopify: expired/invalid credentials → HTTP 401.
         # Top-level ACCESS_DENIED on HTTP 200 means the token is valid but lacks scope
         # or the staff user lacks permission — refresh cannot fix that.
@@ -63,6 +70,26 @@ module Inventory
 
     def access_denied_signal?(codes, messages)
       codes.include?("ACCESS_DENIED") || messages.match?(/ACCESS_DENIED|Access denied|Unauthorized/i)
+    end
+
+    # https://shopify.dev/docs/api/usage/rate-limits
+    # wait ~= max(0, requestedQueryCost - currentlyAvailable) / restoreRate
+    def throttle_wait_seconds(errors, body)
+      cost = errors.map { |error| error.dig("extensions", "cost") }.compact.first
+      cost ||= body.dig("extensions", "cost")
+      return nil if cost.blank?
+
+      requested = Float(cost["requestedQueryCost"] || 0)
+      status = cost["throttleStatus"] || {}
+      available = Float(status["currentlyAvailable"] || 0)
+      restore = Float(status["restoreRate"] || 0)
+      return nil if restore <= 0
+
+      deficit = [ requested - available, 0.0 ].max
+      needed = deficit.positive? ? deficit : [ requested, 1.0 ].max
+      (needed / restore) + 0.1
+    rescue ArgumentError, TypeError
+      nil
     end
 
     def classify_http_status(code)

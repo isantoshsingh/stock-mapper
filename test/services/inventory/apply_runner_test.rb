@@ -494,6 +494,53 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     assert_equal 1, mutation.keys.uniq.size
   end
 
+  test "THROTTLED uses restore-rate backoff before same-key retry" do
+    ENV.delete("STOCK_MAPPER_APPLY_NO_SLEEP")
+    slept = []
+    Inventory::ApplyRunner.any_instance.stubs(:sleep).with { |seconds| slept << seconds; true }
+
+    throttled = {
+      "errors" => [
+        {
+          "message" => "Throttled",
+          "extensions" => {
+            "code" => "THROTTLED",
+            "cost" => {
+              "requestedQueryCost" => 10,
+              "throttleStatus" => {
+                "maximumAvailable" => 2000,
+                "currentlyAvailable" => 0,
+                "restoreRate" => 100
+              }
+            }
+          }
+        }
+      ]
+    }
+    mutation = MutationStub.new([
+      throttled,
+      { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } }
+    ])
+
+    result = Inventory::ApplyRunner.new(
+      @import,
+      mutation_client: mutation,
+      eligibility_client: EligibilityOk.new,
+      location_client: LocationOk.new
+    ).call
+
+    assert result.success?, result.error
+    assert_equal 2, mutation.calls
+    assert_equal 1, mutation.keys.uniq.size
+    assert_equal 1, slept.size
+    # 10/100 + 0.1 = 0.2, plus up to 25% jitter, floored at 0.25 by sleep_backoff.
+    assert_operator slept.first, :>=, 0.25
+    assert_operator slept.first, :<=, 0.25 * 1.25 + 0.0001
+  ensure
+    ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] = "1"
+    Inventory::ApplyRunner.any_instance.unstub(:sleep)
+  end
+
   test "transient eligibility throttle does not skip the row" do
     throttle = Object.new
     def throttle.query(query:, variables:)
