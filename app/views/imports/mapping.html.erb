@@ -1,4 +1,11 @@
 <% content_for :page_heading, "Map columns" %>
+<%
+  headers = Array(@import.headers)
+  selected_sku_index = @import.sku_column_index
+  selected_sku_index = Mappings::ColumnOptions.first_index_for(headers, @import.sku_column.presence || @suggestion&.sku_column) if selected_sku_index.nil?
+  selected_qty_index = @import.quantity_column_index
+  selected_qty_index = Mappings::ColumnOptions.first_index_for(headers, @import.quantity_column.presence || @suggestion&.quantity_column) if selected_qty_index.nil?
+%>
 
 <s-section heading="SKU and Quantity">
   <s-paragraph>
@@ -22,20 +29,20 @@
 
       <label>
         SKU column
-        <select name="sku_column" required>
+        <select name="sku_column_index" required>
           <option value="">Select</option>
-          <% @import.headers.each do |header| %>
-            <option value="<%= header %>" <%= "selected" if header == (@import.sku_column.presence || @suggestion&.sku_column) %>><%= header %></option>
+          <% headers.each_with_index do |header, index| %>
+            <option value="<%= index %>" <%= "selected" if index == selected_sku_index %>><%= Mappings::ColumnOptions.label(headers, index) %></option>
           <% end %>
         </select>
       </label>
 
       <label>
         Quantity column
-        <select name="quantity_column" required>
+        <select name="quantity_column_index" required>
           <option value="">Select</option>
-          <% @import.headers.each do |header| %>
-            <option value="<%= header %>" <%= "selected" if header == (@import.quantity_column.presence || @suggestion&.quantity_column) %>><%= header %></option>
+          <% headers.each_with_index do |header, index| %>
+            <option value="<%= index %>" <%= "selected" if index == selected_qty_index %>><%= Mappings::ColumnOptions.label(headers, index) %></option>
           <% end %>
         </select>
       </label>

@@ -82,8 +82,8 @@ class ImportsController < AuthenticatedController
     result = Imports::MappingApplier.new(
       @import,
       supplier_name: params[:supplier_name],
-      sku_column: params[:sku_column],
-      quantity_column: params[:quantity_column],
+      sku_column_index: params[:sku_column_index],
+      quantity_column_index: params[:quantity_column_index],
       strip_leading_zeros: checkbox_flag(params[:strip_leading_zeros]),
       strip_dashes: checkbox_flag(params[:strip_dashes])
     ).call

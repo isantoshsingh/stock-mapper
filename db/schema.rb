@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_115000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -113,6 +113,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.datetime "apply_confirmed_at"
     t.bigint "active_sync_log_id"
     t.string "apply_lock_token"
+    t.integer "sku_column_index"
+    t.integer "quantity_column_index"
     t.index ["apply_lock_token"], name: "index_imports_on_apply_lock_token", unique: true, where: "(apply_lock_token IS NOT NULL)"
     t.index ["shop_id", "created_at"], name: "index_imports_on_shop_id_and_created_at"
     t.index ["shop_id", "state"], name: "index_imports_on_shop_id_and_state"
@@ -192,6 +194,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.jsonb "dialect_overrides", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "sku_column_index"
+    t.integer "quantity_column_index"
     t.index ["shop_id", "fingerprint"], name: "index_supplier_mappings_on_shop_id_and_fingerprint"
     t.index ["shop_id", "name"], name: "index_supplier_mappings_on_shop_id_and_name", unique: true
     t.index ["shop_id"], name: "index_supplier_mappings_on_shop_id"

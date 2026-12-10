@@ -87,11 +87,17 @@ module Imports
       headers = Array(@import.headers)
       values = Array(record).map { |cell| cell.nil? ? "" : cell.to_s }
 
-      sku_index = headers.index(@import.sku_column)
-      qty_index = headers.index(@import.quantity_column)
+      sku_index = column_index(@import.sku_column_index, @import.sku_column, headers)
+      qty_index = column_index(@import.quantity_column_index, @import.quantity_column, headers)
       raise Error, "Mapped columns are missing from headers." if sku_index.nil? || qty_index.nil?
 
       [ values[sku_index].to_s, values[qty_index].to_s ]
+    end
+
+    def column_index(explicit_index, column_name, headers)
+      return explicit_index if !explicit_index.nil? && explicit_index >= 0 && explicit_index < headers.length
+
+      headers.index(column_name)
     end
 
     def classify_quantity_and_sku(original_sku, original_quantity, normalized)
