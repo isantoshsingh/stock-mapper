@@ -29,4 +29,3 @@ class Mappings::FingerprintTest < ActiveSupport::TestCase
     assert_not_equal a, c
   end
 end
-

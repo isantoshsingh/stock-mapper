@@ -22,13 +22,19 @@ module Mappings
         return false unless qty_i.between?(0, header_list.length - 1)
         return false if sku_i == qty_i
 
-        header_list[sku_i].to_s == mapping.sku_column.to_s &&
-          header_list[qty_i].to_s == mapping.quantity_column.to_s
+        labels_compatible?(header_list[sku_i], mapping.sku_column) &&
+          labels_compatible?(header_list[qty_i], mapping.quantity_column)
       else
         # Legacy templates without indices: name presence only (first-match staging).
         header_list.include?(mapping.sku_column) && header_list.include?(mapping.quantity_column)
       end
     end
     private_class_method :compatible?
+
+    # Match Fingerprint normalization so case/spacing/punctuation-only drift still reuses.
+    def self.labels_compatible?(left, right)
+      AliasDictionary.normalize_header(left) == AliasDictionary.normalize_header(right)
+    end
+    private_class_method :labels_compatible?
   end
 end

@@ -88,4 +88,21 @@ class Mappings::ReuseTest < ActiveSupport::TestCase
 
     assert_nil Mappings::Reuse.find_for(@shop, fingerprint: fingerprint, headers: headers)
   end
+
+  test "indexed reuse allows fingerprint-normalized label differences" do
+    headers = [ "sku", "Qty", "qty" ]
+    fingerprint = Mappings::Fingerprint.call(headers: headers, has_header: true)
+    mapping = @shop.supplier_mappings.create!(
+      name: "Norm",
+      fingerprint: fingerprint,
+      sku_column: "SKU",
+      quantity_column: "Qty",
+      sku_column_index: 0,
+      quantity_column_index: 2,
+      has_header: true
+    )
+
+    chosen = Mappings::Reuse.find_for(@shop, fingerprint: fingerprint, headers: headers)
+    assert_equal mapping.id, chosen.id
+  end
 end
