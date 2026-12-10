@@ -52,6 +52,51 @@ class Skus::IndexRefresherTest < ActiveSupport::TestCase
     }
   end
 
+  def stub_max_pages(value)
+    previous = Skus::IndexRefresher::MAX_PAGINATED_PAGES
+    Skus::IndexRefresher.send(:remove_const, :MAX_PAGINATED_PAGES)
+    Skus::IndexRefresher.const_set(:MAX_PAGINATED_PAGES, value)
+    yield
+  ensure
+    Skus::IndexRefresher.send(:remove_const, :MAX_PAGINATED_PAGES)
+    Skus::IndexRefresher.const_set(:MAX_PAGINATED_PAGES, previous)
+  end
+
+  def stub_bulk_timeout(value)
+    previous = Skus::IndexRefresher::BULK_POLL_TIMEOUT_SECONDS
+    Skus::IndexRefresher.send(:remove_const, :BULK_POLL_TIMEOUT_SECONDS)
+    Skus::IndexRefresher.const_set(:BULK_POLL_TIMEOUT_SECONDS, value)
+    yield
+  ensure
+    Skus::IndexRefresher.send(:remove_const, :BULK_POLL_TIMEOUT_SECONDS)
+    Skus::IndexRefresher.const_set(:BULK_POLL_TIMEOUT_SECONDS, previous)
+  end
+
+  def bulk_run_response(id: "gid://shopify/BulkOperation/99")
+    {
+      "data" => {
+        "bulkOperationRunQuery" => {
+          "bulkOperation" => { "id" => id, "status" => "CREATED" },
+          "userErrors" => []
+        }
+      }
+    }
+  end
+
+  def bulk_status_response(id:, status:, url: "https://example.test/bulk.jsonl", object_count: "2", error_code: nil)
+    {
+      "data" => {
+        "bulkOperation" => {
+          "id" => id,
+          "status" => status,
+          "errorCode" => error_code,
+          "url" => url,
+          "objectCount" => object_count
+        }
+      }
+    }
+  end
+
   test "persists complete index and fails closed on graphql errors" do
     client = FakeClient.new([
       paginated_page(nodes: [ variant_node(id: 1, sku: "ABC") ], has_next: false)
@@ -100,93 +145,114 @@ class Skus::IndexRefresherTest < ActiveSupport::TestCase
     assert_equal [ "new" ], @shop.shop_variant_skus.reload.map(&:normalized_key)
   end
 
-  test "switches to bulk operation when pagination budget is exhausted" do
-    previous = Skus::IndexRefresher::MAX_PAGINATED_PAGES
-    Skus::IndexRefresher.send(:remove_const, :MAX_PAGINATED_PAGES)
-    Skus::IndexRefresher.const_set(:MAX_PAGINATED_PAGES, 2)
+  test "switches to bulk when pagination budget is hit even if hasNextPage is false" do
+    stub_max_pages(2) do
+      client = FakeClient.new([
+        paginated_page(nodes: [ variant_node(id: 1, sku: "A") ], has_next: true),
+        paginated_page(nodes: [ variant_node(id: 2, sku: "B") ], has_next: false),
+        bulk_run_response,
+        bulk_status_response(id: "gid://shopify/BulkOperation/99", status: "COMPLETED", object_count: "2")
+      ])
+      jsonl = [
+        variant_node(id: 10, sku: "BULK1").to_json,
+        variant_node(id: 11, sku: "BULK2").to_json
+      ].join("\n")
 
-    client = FakeClient.new([
-      paginated_page(nodes: [ variant_node(id: 1, sku: "A") ], has_next: true),
-      paginated_page(nodes: [ variant_node(id: 2, sku: "B") ], has_next: true),
-      {
-        "data" => {
-          "bulkOperationRunQuery" => {
-            "bulkOperation" => { "id" => "gid://shopify/BulkOperation/99", "status" => "CREATED" },
-            "userErrors" => []
-          }
-        }
-      },
-      {
-        "data" => {
-          "bulkOperation" => {
-            "id" => "gid://shopify/BulkOperation/99",
-            "status" => "COMPLETED",
-            "errorCode" => nil,
-            "url" => "https://example.test/bulk.jsonl",
-            "objectCount" => "2"
-          }
-        }
-      }
-    ])
-    jsonl = [
-      variant_node(id: 10, sku: "BULK1").to_json,
-      variant_node(id: 11, sku: "BULK2").to_json
-    ].join("\n")
+      refresh = Skus::IndexRefresher.new(
+        @shop,
+        normalizer: @normalizer,
+        client: client,
+        jsonl_fetcher: ->(_url) { jsonl }
+      ).call
 
-    refresh = Skus::IndexRefresher.new(
-      @shop,
-      normalizer: @normalizer,
-      client: client,
-      jsonl_fetcher: ->(_url) { jsonl }
-    ).call
-
-    assert refresh.complete?
-    assert_equal "gid://shopify/BulkOperation/99", refresh.bulk_operation_id
-    assert_equal 2, refresh.variant_count
-    assert_equal %w[bulk1 bulk2], @shop.shop_variant_skus.reload.map(&:normalized_key).sort
-    assert client.calls.any? { |c| c[:query].include?("bulkOperationRunQuery") }
-  ensure
-    Skus::IndexRefresher.send(:remove_const, :MAX_PAGINATED_PAGES)
-    Skus::IndexRefresher.const_set(:MAX_PAGINATED_PAGES, previous)
+      assert refresh.complete?
+      assert_equal "gid://shopify/BulkOperation/99", refresh.bulk_operation_id
+      assert_equal 2, refresh.variant_count
+      assert_equal %w[bulk1 bulk2], @shop.shop_variant_skus.reload.map(&:normalized_key).sort
+      assert client.calls.any? { |c| c[:query].include?("bulkOperationRunQuery") }
+    end
   end
 
   test "fails closed when bulk operation fails" do
-    previous = Skus::IndexRefresher::MAX_PAGINATED_PAGES
-    Skus::IndexRefresher.send(:remove_const, :MAX_PAGINATED_PAGES)
-    Skus::IndexRefresher.const_set(:MAX_PAGINATED_PAGES, 1)
+    stub_max_pages(1) do
+      client = FakeClient.new([
+        paginated_page(nodes: [ variant_node(id: 1, sku: "A") ], has_next: true),
+        bulk_run_response(id: "gid://shopify/BulkOperation/7"),
+        bulk_status_response(
+          id: "gid://shopify/BulkOperation/7",
+          status: "FAILED",
+          url: nil,
+          object_count: "0",
+          error_code: "INTERNAL_SERVER_ERROR"
+        )
+      ])
 
-    client = FakeClient.new([
-      paginated_page(nodes: [ variant_node(id: 1, sku: "A") ], has_next: true),
-      {
-        "data" => {
-          "bulkOperationRunQuery" => {
-            "bulkOperation" => { "id" => "gid://shopify/BulkOperation/7", "status" => "CREATED" },
-            "userErrors" => []
-          }
-        }
-      },
-      {
-        "data" => {
-          "bulkOperation" => {
-            "id" => "gid://shopify/BulkOperation/7",
-            "status" => "FAILED",
-            "errorCode" => "INTERNAL_SERVER_ERROR",
-            "url" => nil,
-            "objectCount" => "0"
-          }
-        }
-      }
-    ])
-
-    assert_raises(Skus::IndexRefresher::Error) do
-      Skus::IndexRefresher.new(@shop, normalizer: @normalizer, client: client).call
+      assert_raises(Skus::IndexRefresher::Error) do
+        Skus::IndexRefresher.new(@shop, normalizer: @normalizer, client: client).call
+      end
+      refresh = @shop.sku_index_refreshes.order(:id).last
+      assert_equal "failed", refresh.status
+      assert_equal "gid://shopify/BulkOperation/7", refresh.bulk_operation_id
+      assert_match(/failed/i, refresh.error_message)
     end
-    refresh = @shop.sku_index_refreshes.order(:id).last
-    assert_equal "failed", refresh.status
-    assert_equal "gid://shopify/BulkOperation/7", refresh.bulk_operation_id
-    assert_match(/failed/i, refresh.error_message)
-  ensure
-    Skus::IndexRefresher.send(:remove_const, :MAX_PAGINATED_PAGES)
-    Skus::IndexRefresher.const_set(:MAX_PAGINATED_PAGES, previous)
+  end
+
+  test "fails closed when bulk completes without a result URL" do
+    stub_max_pages(1) do
+      client = FakeClient.new([
+        paginated_page(nodes: [ variant_node(id: 1, sku: "A") ], has_next: true),
+        bulk_run_response(id: "gid://shopify/BulkOperation/8"),
+        bulk_status_response(id: "gid://shopify/BulkOperation/8", status: "COMPLETED", url: nil, object_count: "5")
+      ])
+
+      error = assert_raises(Skus::IndexRefresher::Error) do
+        Skus::IndexRefresher.new(@shop, normalizer: @normalizer, client: client).call
+      end
+      assert_match(/without a result URL/i, error.message)
+      assert_equal "failed", @shop.sku_index_refreshes.order(:id).last.status
+    end
+  end
+
+  test "fails closed when ingested rows do not match objectCount" do
+    stub_max_pages(1) do
+      client = FakeClient.new([
+        paginated_page(nodes: [ variant_node(id: 1, sku: "A") ], has_next: true),
+        bulk_run_response(id: "gid://shopify/BulkOperation/9"),
+        bulk_status_response(id: "gid://shopify/BulkOperation/9", status: "COMPLETED", object_count: "3")
+      ])
+      jsonl = [
+        variant_node(id: 10, sku: "BULK1").to_json,
+        variant_node(id: 11, sku: "BULK2").to_json
+      ].join("\n")
+
+      error = assert_raises(Skus::IndexRefresher::Error) do
+        Skus::IndexRefresher.new(
+          @shop,
+          normalizer: @normalizer,
+          client: client,
+          jsonl_fetcher: ->(_url) { jsonl }
+        ).call
+      end
+      assert_match(/objectCount=3/i, error.message)
+      assert_equal "failed", @shop.sku_index_refreshes.order(:id).last.status
+    end
+  end
+
+  test "fails closed when bulk poll exceeds timeout while still running" do
+    stub_max_pages(1) do
+      stub_bulk_timeout(0) do
+        client = FakeClient.new([
+          paginated_page(nodes: [ variant_node(id: 1, sku: "A") ], has_next: true),
+          bulk_run_response(id: "gid://shopify/BulkOperation/10"),
+          bulk_status_response(id: "gid://shopify/BulkOperation/10", status: "RUNNING", url: nil, object_count: "0")
+        ])
+
+        error = assert_raises(Skus::IndexRefresher::Error) do
+          Skus::IndexRefresher.new(@shop, normalizer: @normalizer, client: client).call
+        end
+        assert_match(/timed out/i, error.message)
+        assert_equal "failed", @shop.sku_index_refreshes.order(:id).last.status
+      end
+    end
   end
 end

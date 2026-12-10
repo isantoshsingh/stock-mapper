@@ -13,8 +13,12 @@ module Skus
     # GraphQL connection pagination stops around 25,000 objects (§5.4.1).
     PAGE_SIZE = 100
     MAX_PAGINATED_PAGES = 250
-    MAX_BULK_POLL_ATTEMPTS = 120
-    BULK_POLL_INTERVAL_SECONDS = 1.0
+    # Preview runs in Solid Queue; allow long-running bulk exports (Shopify allows up to 10 days).
+    BULK_POLL_TIMEOUT_SECONDS = 30 * 60
+    BULK_POLL_INITIAL_INTERVAL_SECONDS = 1.0
+    BULK_POLL_MAX_INTERVAL_SECONDS = 30.0
+    JSONL_OPEN_TIMEOUT_SECONDS = 15
+    JSONL_READ_TIMEOUT_SECONDS = 120
 
     # Paginated whole-shop variant index. Persists incrementally; matching must not
     # start unless status=complete for the required normalization fingerprint.
@@ -133,7 +137,8 @@ module Skus
     end
 
     # Returns page arrays when the catalogue fits under the pagination budget.
-    # Returns nil when still truncated at the budget so the caller can use bulk ops.
+    # Returns nil at/above the budget so the caller uses bulk ops — Shopify may clear
+    # hasNextPage when the connection ceiling truncates a larger catalogue.
     def fetch_paginated_pages
       pages = []
       cursor = nil
@@ -144,8 +149,6 @@ module Skus
         connection = body.dig("data", "productVariants") || {}
         pages << connection.fetch("nodes", [])
         page_count += 1
-        page = connection.fetch("pageInfo", {})
-        break unless page["hasNextPage"]
 
         if page_count >= MAX_PAGINATED_PAGES
           Rails.logger.info(
@@ -153,6 +156,9 @@ module Skus
           )
           return nil
         end
+
+        page = connection.fetch("pageInfo", {})
+        break unless page["hasNextPage"]
 
         cursor = page["endCursor"]
       end
@@ -164,7 +170,10 @@ module Skus
       operation = start_bulk_operation!
       @refresh.update!(bulk_operation_id: operation["id"])
       completed = poll_bulk_operation!(operation["id"])
-      download_bulk_jsonl_pages(completed["url"])
+      download_bulk_jsonl_pages(
+        completed["url"],
+        expected_object_count: completed["objectCount"]
+      )
     end
 
     def start_bulk_operation!
@@ -180,7 +189,9 @@ module Skus
     end
 
     def poll_bulk_operation!(operation_id)
-      attempts = 0
+      started_at = monotonic_now
+      interval = BULK_POLL_INITIAL_INTERVAL_SECONDS
+
       loop do
         body = graphql_query_with_throttle(POLL_BULK, { id: operation_id })
         operation = body.dig("data", "bulkOperation")
@@ -194,31 +205,38 @@ module Skus
           code = operation["errorCode"].presence
           raise Error, "Bulk SKU index operation #{status.downcase}#{" (#{code})" if code}."
         when "CREATED", "RUNNING"
-          attempts += 1
-          raise Error, "Bulk SKU index operation timed out." if attempts > MAX_BULK_POLL_ATTEMPTS
+          elapsed = monotonic_now - started_at
+          if elapsed >= BULK_POLL_TIMEOUT_SECONDS
+            raise Error, "Bulk SKU index operation timed out after #{BULK_POLL_TIMEOUT_SECONDS}s."
+          end
 
-          sleep_bulk_poll
+          sleep_bulk_poll(interval)
+          interval = [ interval * 2, BULK_POLL_MAX_INTERVAL_SECONDS ].min
         else
           raise Error, "Unexpected bulk operation status: #{status.presence || "blank"}."
         end
       end
     end
 
-    def download_bulk_jsonl_pages(url)
-      return [] if url.blank?
+    def download_bulk_jsonl_pages(url, expected_object_count:)
+      expected = expected_object_count.to_i
+      if url.blank?
+        raise Error, "Bulk SKU index completed without a result URL."
+      end
 
-      jsonl = fetch_jsonl(url)
       pages = []
       batch = []
+      ingested = 0
+      skipped = 0
 
-      jsonl.each_line do |line|
-        line = line.strip
-        next if line.empty?
-
+      each_jsonl_line(url) do |line|
         node = JSON.parse(line)
-        # Root productVariants bulk query emits one ProductVariant object per line.
-        next unless node.is_a?(Hash) && node["id"].to_s.include?("ProductVariant")
+        unless node.is_a?(Hash) && node["id"].to_s.include?("ProductVariant")
+          skipped += 1
+          next
+        end
 
+        ingested += 1
         batch << node
         if batch.size >= PAGE_SIZE
           pages << batch
@@ -226,21 +244,55 @@ module Skus
         end
       end
       pages << batch if batch.any?
+
+      raise Error, "Bulk SKU index JSONL contained no ProductVariant rows." if ingested.zero?
+      if skipped.positive?
+        raise Error, "Bulk SKU index JSONL had #{skipped} non-variant rows."
+      end
+      if expected.positive? && ingested != expected
+        raise Error, "Bulk SKU index incomplete: ingested #{ingested} variants but objectCount=#{expected}."
+      end
+
       pages
     rescue JSON::ParserError => e
       raise Error, "Bulk SKU index JSONL was invalid: #{e.message}"
     end
 
-    def fetch_jsonl(url)
-      return @jsonl_fetcher.call(url) if @jsonl_fetcher
-
-      uri = URI.parse(url)
-      response = Net::HTTP.get_response(uri)
-      unless response.is_a?(Net::HTTPSuccess)
-        raise Error, "Bulk SKU index download failed (HTTP #{response.code})."
+    def each_jsonl_line(url)
+      if @jsonl_fetcher
+        @jsonl_fetcher.call(url).each_line do |line|
+          text = line.strip
+          yield text unless text.empty?
+        end
+        return
       end
 
-      response.body
+      uri = URI.parse(url)
+      Net::HTTP.start(
+        uri.host,
+        uri.port,
+        use_ssl: uri.scheme == "https",
+        open_timeout: JSONL_OPEN_TIMEOUT_SECONDS,
+        read_timeout: JSONL_READ_TIMEOUT_SECONDS
+      ) do |http|
+        request = Net::HTTP::Get.new(uri)
+        http.request(request) do |response|
+          unless response.is_a?(Net::HTTPSuccess)
+            raise Error, "Bulk SKU index download failed (HTTP #{response.code})."
+          end
+
+          buffer = +""
+          response.read_body do |chunk|
+            buffer << chunk
+            while (idx = buffer.index("\n"))
+              text = buffer.slice!(0..idx).strip
+              yield text unless text.empty?
+            end
+          end
+          tail = buffer.strip
+          yield tail unless tail.empty?
+        end
+      end
     end
 
     def replace_index!(refresh, pages)
@@ -309,10 +361,14 @@ module Skus
       sleep(base + rand * 0.25)
     end
 
-    def sleep_bulk_poll
+    def sleep_bulk_poll(interval)
       return if ENV["STOCK_MAPPER_APPLY_NO_SLEEP"] == "1"
 
-      sleep(BULK_POLL_INTERVAL_SECONDS)
+      sleep(interval)
+    end
+
+    def monotonic_now
+      Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
 
     def graphql_query(query, variables)
