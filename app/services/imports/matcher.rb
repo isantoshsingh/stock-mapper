@@ -16,8 +16,10 @@ module Imports
       rows = @import.import_rows.to_a
       mark_csv_duplicate_collisions!(rows)
 
-      matchable = rows.reject { |row| row.status == "invalid" || row.status == "ambiguous" || row.normalized_sku.blank? }
-      index_groups = load_index_groups_for(matchable.map(&:normalized_sku).uniq)
+      # Include blank normalized_sku rows so they become unmatched (index excludes "").
+      matchable = rows.reject { |row| row.status == "invalid" || row.status == "ambiguous" }
+      keys = matchable.map(&:normalized_sku).reject(&:blank?).uniq
+      index_groups = load_index_groups_for(keys)
 
       unmatched_ids = []
       shop_ambiguous_ids = []

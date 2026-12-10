@@ -89,6 +89,33 @@ class Imports::MatcherTest < ActiveSupport::TestCase
     end
   end
 
+  test "blank normalized sku rows become unmatched" do
+    @import.import_rows.create!(
+      shop: @shop,
+      row_number: 1,
+      original_sku: "-",
+      original_quantity: "1",
+      normalized_sku: "",
+      status: "matched",
+      proposed_quantity: 1
+    )
+    @import.import_rows.create!(
+      shop: @shop,
+      row_number: 2,
+      original_sku: "--",
+      original_quantity: "2",
+      normalized_sku: "",
+      status: "matched",
+      proposed_quantity: 2
+    )
+
+    Imports::Matcher.new(@import, refresh: @refresh).call
+
+    rows = @import.import_rows.order(:row_number)
+    assert rows.all? { |row| row.status == "unmatched" }
+    assert_equal "No Shopify variant matches this SKU.", rows.first.reason
+  end
+
   test "queries index only for CSV keys and ignores noise variants" do
     @shop.shop_variant_skus.create!(
       sku_index_refresh: @refresh,
