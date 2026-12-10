@@ -29,6 +29,23 @@ class ImportsApplyControllerTest < ActionDispatch::IntegrationTest
     assert_nil @import.reload.apply_confirmed_at
   end
 
+  test "apply preview shows confirmation modal with row count and location" do
+    get import_path(@import), headers: auth_headers
+    assert_response :success
+    assert_includes @response.body, 'id="apply-confirm-modal"'
+    assert_includes @response.body, "Confirm inventory apply"
+    assert_includes @response.body, @import.preview_location_name
+    assert_includes @response.body, "Apply #{@import.eligible_count} updates"
+    assert_includes @response.body, 'name="confirm_apply"'
+    assert_not_includes @response.body, 'type="checkbox" name="confirm_apply"'
+    # Primary confirm must remain a real submit (Polaris drops submit when commandFor is set).
+    assert_match(%r{slot="primary-action"[^>]*type="submit"}m, @response.body)
+    primary = @response.body[%r{<s-button[^>]*slot="primary-action"[^>]*>}m]
+    assert_not_nil primary
+    assert_not_includes primary, "commandFor"
+    assert_not_includes primary, 'command="--hide"'
+  end
+
   test "apply enqueues job when confirmed" do
     assert_enqueued_with(job: Inventory::ApplyJob) do
       post apply_import_path(@import), params: { confirm_apply: "true" }, headers: auth_headers
