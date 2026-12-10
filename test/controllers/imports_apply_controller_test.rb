@@ -29,6 +29,17 @@ class ImportsApplyControllerTest < ActionDispatch::IntegrationTest
     assert_nil @import.reload.apply_confirmed_at
   end
 
+  test "apply preview shows confirmation modal with row count and location" do
+    get import_path(@import), headers: auth_headers
+    assert_response :success
+    assert_includes @response.body, 'id="apply-confirm-modal"'
+    assert_includes @response.body, "Confirm inventory apply"
+    assert_includes @response.body, @import.preview_location_name
+    assert_includes @response.body, "Apply #{@import.eligible_count} updates"
+    assert_includes @response.body, 'name="confirm_apply"'
+    assert_not_includes @response.body, 'type="checkbox" name="confirm_apply"'
+  end
+
   test "apply enqueues job when confirmed" do
     assert_enqueued_with(job: Inventory::ApplyJob) do
       post apply_import_path(@import), params: { confirm_apply: "true" }, headers: auth_headers

@@ -181,14 +181,43 @@
         This writes <%= @import.eligible_count %> eligible row(s) to
         <%= @import.preview_location_name %> using compare-and-swap against the saved preview quantities.
       </s-paragraph>
-      <%= form_with url: apply_import_path(@import), method: :post, data: { controller: "authenticated-form" } do %>
-        <s-stack direction="block" gap="base">
-          <label>
-            <input type="checkbox" name="confirm_apply" value="true" required />
-            I confirm applying <%= @import.eligible_count %> quantity update(s) at <%= @import.preview_location_name %>.
-          </label>
-          <s-button type="submit" variant="primary">Apply now</s-button>
-        </s-stack>
+      <%= form_with url: apply_import_path(@import), method: :post, html: { id: "apply-import-form" }, data: { controller: "authenticated-form" } do %>
+        <input type="hidden" name="confirm_apply" value="true" />
+        <s-button type="button" variant="primary" commandFor="apply-confirm-modal" command="--show">
+          Apply inventory changes
+        </s-button>
+
+        <s-modal
+          id="apply-confirm-modal"
+          heading="Confirm inventory apply"
+          accessibilityLabel="Confirm applying inventory quantity updates"
+        >
+          <s-paragraph>
+            Apply <%= @import.eligible_count %> eligible quantity update(s) at
+            <%= @import.preview_location_name %>?
+          </s-paragraph>
+          <s-paragraph>
+            Writes use compare-and-swap against the saved preview quantities. Conflicts require a fresh preview.
+          </s-paragraph>
+          <s-button
+            slot="primary-action"
+            type="submit"
+            variant="primary"
+            commandFor="apply-confirm-modal"
+            command="--hide"
+          >
+            Apply <%= @import.eligible_count %> updates
+          </s-button>
+          <s-button
+            slot="secondary-actions"
+            type="button"
+            variant="secondary"
+            commandFor="apply-confirm-modal"
+            command="--hide"
+          >
+            Cancel
+          </s-button>
+        </s-modal>
       <% end %>
     </s-section>
   <% elsif @import.preview_ready? && @import.eligible_count.zero? %>
