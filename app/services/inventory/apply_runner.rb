@@ -66,8 +66,7 @@ module Inventory
 
       @import.update!(
         state: "applied",
-        error_message: nil,
-        last_user_activity_at: Time.current
+        error_message: nil
       )
 
       Result.new(success?: true, sync_log: @sync_log.reload, error: nil)
@@ -274,8 +273,7 @@ module Inventory
     def halt_import_for_reconciliation!
       @import.update!(
         state: "needs_reconciliation",
-        error_message: "Apply halted: at least one inventory write needs reconciliation. Build a fresh preview after resolving uncertainty before applying again.",
-        last_user_activity_at: Time.current
+        error_message: "Apply halted: at least one inventory write needs reconciliation. Build a fresh preview after resolving uncertainty before applying again."
       )
       enqueue_reconciliation! unless @shop.uninstalled?
       Result.new(
@@ -366,8 +364,7 @@ module Inventory
       if @import.state == "applying"
         @import.update!(
           state: "preview_ready",
-          error_message: message,
-          last_user_activity_at: Time.current
+          error_message: message
         )
       end
       Result.new(success?: false, sync_log: @sync_log, error: message)

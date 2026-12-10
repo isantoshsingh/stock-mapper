@@ -195,7 +195,6 @@ module Inventory
       # Atomic: only stamp banner while still in needs_reconciliation.
       updated = Import.where(id: @import.id, state: "needs_reconciliation").update_all(
         error_message: message,
-        last_user_activity_at: Time.current,
         updated_at: Time.current
       )
       @import.reload if updated == 1

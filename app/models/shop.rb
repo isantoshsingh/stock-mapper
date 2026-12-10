@@ -74,7 +74,6 @@ class Shop < ApplicationRecord
           state: "needs_reconciliation",
           apply_lock_token: nil,
           error_message: "Apply interrupted because the app was uninstalled. Build a fresh preview before applying again.",
-          last_user_activity_at: Time.current,
           updated_at: Time.current
         )
       end
@@ -83,13 +82,11 @@ class Shop < ApplicationRecord
         state: "preview_ready",
         apply_lock_token: nil,
         error_message: "Apply interrupted because the app was uninstalled.",
-        last_user_activity_at: Time.current,
         updated_at: Time.current
       )
       imports.where(state: %w[matching mapped]).update_all(
         state: "matching_failed",
         error_message: "Preview interrupted because the app was uninstalled.",
-        last_user_activity_at: Time.current,
         updated_at: Time.current
       )
       # Idempotent credential clear even if already uninstalled.

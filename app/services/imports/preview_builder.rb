@@ -27,7 +27,6 @@ module Imports
         strip_leading_zeros: @import.strip_leading_zeros,
         strip_dashes: @import.strip_dashes,
         error_message: nil,
-        last_user_activity_at: Time.current,
         updated_at: Time.current
       )
       return fail_matching!("Import was cancelled or is no longer ready for matching.") if claimed != 1
@@ -86,7 +85,6 @@ module Imports
         invalid_count: counts[:invalid],
         eligible_count: counts[:eligible],
         distinct_sku_count: counts[:distinct_skus],
-        last_user_activity_at: Time.current,
         error_message: nil,
         updated_at: Time.current
       )
@@ -129,7 +127,6 @@ module Imports
       Import.where(id: @import.id, state: %w[matching mapped preview_ready needs_reconciliation]).update_all(
         state: "matching_failed",
         error_message: message,
-        last_user_activity_at: Time.current,
         updated_at: Time.current
       )
       @import.reload
