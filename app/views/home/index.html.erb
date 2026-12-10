@@ -22,9 +22,12 @@
 <s-section heading="Get started">
   <s-stack direction="block" gap="base">
     <s-paragraph>1. Upload a supplier CSV</s-paragraph>
-    <s-paragraph>2. Confirm column mapping (or reuse a saved template)</s-paragraph>
-    <s-paragraph>3. Preview matches, then apply with compare-and-swap writes</s-paragraph>
+    <s-paragraph>2. Map SKU and Quantity columns (or reuse a saved template)</s-paragraph>
+    <s-paragraph>3. Preview matches and proposed quantities</s-paragraph>
+    <s-paragraph>4. Apply with compare-and-swap inventory writes</s-paragraph>
+    <s-paragraph>5. Reuse the saved mapping on the next matching file</s-paragraph>
     <s-button href="<%= new_import_path %>" variant="primary">Upload CSV</s-button>
+    <s-button href="<%= help_path %>" variant="tertiary">Open Help</s-button>
   </s-stack>
 </s-section>
 

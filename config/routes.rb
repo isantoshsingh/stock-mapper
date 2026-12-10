@@ -4,6 +4,7 @@ Rails.application.routes.draw do
   root to: "home#index"
 
   resource :settings_location, only: %i[show update], controller: "settings/locations", path: "settings/location"
+  resource :help, only: :show, controller: "help"
 
   resources :imports, only: %i[index new create show] do
     member do
