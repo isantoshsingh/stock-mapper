@@ -47,11 +47,50 @@ class ImportsApplyControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "apply enqueues job when confirmed" do
-    assert_enqueued_with(job: Inventory::ApplyJob) do
+    AuthenticatedController.any_instance.stubs(:jwt_shopify_user_id).returns(42_001)
+    assert_enqueued_with(job: Inventory::ApplyJob, args: [ @import.id, { acting_user: "42001" } ]) do
       post apply_import_path(@import), params: { confirm_apply: "true" }, headers: auth_headers
     end
     assert_equal "applying", @import.reload.state
     assert_not_nil @import.apply_confirmed_at
+  end
+
+  test "applied import offers authenticated sync log download" do
+    @import.update!(state: "applied")
+    sync_log = @import.sync_logs.create!(
+      shop: @shop,
+      supplier_name: "Acme",
+      api_version: "2026-10",
+      location_gid: "gid://shopify/Location/1",
+      location_name: "Main",
+      normalization_rules: {},
+      counts: { "applied" => 1 },
+      acting_user: "99",
+      started_at: Time.current,
+      finished_at: Time.current
+    )
+    sync_log.sync_log_rows.create!(
+      row_number: 1,
+      original_sku: "SKU1",
+      original_quantity: "2",
+      status: "applied",
+      reason: nil,
+      variant_gid: "gid://shopify/ProductVariant/1"
+    )
+
+    get import_path(@import), headers: auth_headers
+    assert_response :success
+    assert_includes @response.body, sync_log_report_import_path(@import)
+    assert_includes @response.body, "Download sync log"
+    assert_includes @response.body, "authenticated-download"
+
+    get sync_log_report_import_path(@import), headers: auth_headers
+    assert_response :success
+    assert_equal "text/csv", @response.media_type
+    assert_match(/charset=utf-8/i, @response.get_header("Content-Type").to_s)
+    assert_includes @response.body, @shop.shopify_domain
+    assert_includes @response.body, "SKU1"
+    assert_includes @response.body, "99"
   end
 
   test "apply rejects duplicate claim" do

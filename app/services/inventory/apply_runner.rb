@@ -6,13 +6,14 @@ module Inventory
     MAX_ATTEMPTS_PER_BATCH = 8
     class HaltForReconciliation < StandardError; end
 
-    def initialize(import, mutation_client: nil, eligibility_client: nil, location_client: nil, token_refresher: nil)
+    def initialize(import, mutation_client: nil, eligibility_client: nil, location_client: nil, token_refresher: nil, acting_user: nil)
       @import = import
       @shop = import.shop
       @mutation_client = mutation_client || MutationClient.new(@shop)
       @eligibility_client = eligibility_client
       @location_client = location_client
       @token_refresher = token_refresher
+      @acting_user = acting_user.presence
       @sync_log = nil
       @halt_reconciliation = false
       @apply_aborted = false
@@ -42,6 +43,7 @@ module Inventory
         location_name: @import.preview_location_name,
         normalization_rules: @import.normalization_rules,
         counts: {},
+        acting_user: @acting_user,
         started_at: Time.current
       )
       @import.update!(active_sync_log_id: @sync_log.id)

@@ -16,6 +16,7 @@ Rails.application.routes.draw do
       post :reconcile
       post :cancel
       get :exceptions_report
+      get :sync_log_report
     end
   end
 

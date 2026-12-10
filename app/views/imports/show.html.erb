@@ -236,6 +236,11 @@
       <s-paragraph>API <%= @sync_log.api_version %> at <%= @sync_log.started_at %></s-paragraph>
       <s-paragraph>Counts: <%= @sync_log.counts %></s-paragraph>
     <% end %>
+    <% if @sync_log %>
+      <s-button href="<%= sync_log_report_import_path(@import) %>" variant="secondary" data-controller="authenticated-download" data-action="click->authenticated-download#download">
+        Download sync log
+      </s-button>
+    <% end %>
     <s-button href="<%= exceptions_report_import_path(@import) %>" variant="secondary" data-controller="authenticated-download" data-action="click->authenticated-download#download">
       Download exceptions report
     </s-button>

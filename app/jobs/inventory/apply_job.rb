@@ -4,7 +4,7 @@ module Inventory
   class ApplyJob < ApplicationJob
     queue_as :default
 
-    def perform(import_id)
+    def perform(import_id, acting_user: nil)
       import = Import.find_by(id: import_id)
       return if import.nil?
       return if import.shop.uninstalled?
@@ -18,7 +18,7 @@ module Inventory
         return unless import.apply_lock_token == token
         return unless import.state == "applying"
 
-        Inventory::ApplyRunner.new(import).call
+        Inventory::ApplyRunner.new(import, acting_user: acting_user).call
       ensure
         import.release_apply_job_claim!(token)
       end

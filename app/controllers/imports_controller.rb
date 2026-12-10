@@ -7,7 +7,7 @@ class ImportsController < AuthenticatedController
 
   before_action :set_import, only: %i[
     show confirm_header update_dialect mapping update_mapping
-    preview apply reconcile cancel exceptions_report
+    preview apply reconcile cancel exceptions_report sync_log_report
   ]
 
   def index
@@ -124,7 +124,7 @@ class ImportsController < AuthenticatedController
       return
     end
 
-    Inventory::ApplyJob.perform_later(@import.id)
+    Inventory::ApplyJob.perform_later(@import.id, acting_user: jwt_shopify_user_id&.to_s)
     redirect_to import_path(@import), notice: "Apply started. Inventory writes run in the background."
   end
 
@@ -163,6 +163,21 @@ class ImportsController < AuthenticatedController
     csv = Imports::ExceptionsReport.new(@import).call
     send_data csv,
       filename: "import-#{@import.id}-exceptions.csv",
+      type: "text/csv; charset=utf-8",
+      disposition: "attachment"
+  end
+
+  def sync_log_report
+    @import.touch_user_activity!
+    sync_log = @import.sync_logs.order(created_at: :desc).first
+    if sync_log.nil?
+      redirect_to import_path(@import), alert: "No sync log is available for this import yet."
+      return
+    end
+
+    csv = Imports::SyncLogReport.new(sync_log).call
+    send_data csv,
+      filename: "import-#{@import.id}-sync-log-#{sync_log.id}.csv",
       type: "text/csv; charset=utf-8",
       disposition: "attachment"
   end
