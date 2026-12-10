@@ -26,4 +26,3 @@ class ProcessedWebhook < ApplicationRecord
     where(shop_domain: shop_domain).delete_all
   end
 end
-

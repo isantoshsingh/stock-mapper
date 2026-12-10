@@ -37,4 +37,3 @@ class ShopRedactJobTest < ActiveSupport::TestCase
     end
   end
 end
-

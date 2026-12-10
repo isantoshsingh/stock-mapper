@@ -27,4 +27,3 @@ module Shops
     end
   end
 end
-
