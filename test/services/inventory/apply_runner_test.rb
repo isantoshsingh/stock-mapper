@@ -122,6 +122,22 @@ class Inventory::ApplyRunnerTest < ActiveSupport::TestCase
     assert_equal "2026-10", result.sync_log.api_version
   end
 
+  test "persists acting_user on sync log when provided" do
+    mutation = MutationStub.new([
+      { "data" => { "inventorySetQuantities" => { "userErrors" => [] } } }
+    ])
+
+    result = Inventory::ApplyRunner.new(
+      @import,
+      mutation_client: mutation,
+      eligibility_client: EligibilityOk.new,
+      location_client: LocationOk.new,
+      acting_user: "42001"
+    ).call
+
+    assert result.success?, result.error
+    assert_equal "42001", result.sync_log.acting_user
+  end
 
   test "conflicts are terminal and not retried with a new key" do
     mutation = MutationStub.new([
