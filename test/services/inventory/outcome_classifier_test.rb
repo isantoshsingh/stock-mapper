@@ -72,4 +72,47 @@ class Inventory::OutcomeClassifierTest < ActiveSupport::TestCase
     )
     assert_equal :failed, result.classification
   end
+
+  test "THROTTLED includes restore-rate retry_after_seconds" do
+    result = Inventory::OutcomeClassifier.call(
+      Inventory::MutationClient::Response.new(
+        body: {
+          "errors" => [
+            {
+              "message" => "Throttled",
+              "extensions" => {
+                "code" => "THROTTLED",
+                "cost" => {
+                  "requestedQueryCost" => 10,
+                  "throttleStatus" => {
+                    "maximumAvailable" => 2000,
+                    "currentlyAvailable" => 0,
+                    "restoreRate" => 100
+                  }
+                }
+              }
+            }
+          ]
+        }
+      )
+    )
+
+    assert_equal :transient, result.classification
+    assert_in_delta 0.2, result.retry_after_seconds, 0.0001 # 10/100 + 0.1 safety
+  end
+
+  test "THROTTLED without cost leaves retry_after_seconds nil" do
+    result = Inventory::OutcomeClassifier.call(
+      Inventory::MutationClient::Response.new(
+        body: {
+          "errors" => [
+            { "message" => "Throttled", "extensions" => { "code" => "THROTTLED" } }
+          ]
+        }
+      )
+    )
+
+    assert_equal :transient, result.classification
+    assert_nil result.retry_after_seconds
+  end
 end
