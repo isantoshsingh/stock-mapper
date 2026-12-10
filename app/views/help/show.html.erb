@@ -1,0 +1,98 @@
+<% content_for :page_heading, "Help" %>
+
+<s-section heading="How imports work">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>1. Upload a supplier CSV</s-paragraph>
+    <s-paragraph>2. Map SKU and Quantity columns (or reuse a saved template)</s-paragraph>
+    <s-paragraph>3. Preview matches and proposed quantities</s-paragraph>
+    <s-paragraph>4. Apply with compare-and-swap inventory writes</s-paragraph>
+    <s-paragraph>5. Reuse the saved mapping on the next file with the same headers</s-paragraph>
+    <s-button href="<%= new_import_path %>" variant="primary">Upload CSV</s-button>
+  </s-stack>
+</s-section>
+
+<s-section heading="Normalization">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>
+      For matching, Stock Mapper always trims ends, collapses repeated internal spaces, and compares
+      SKUs case-insensitively. Punctuation, dashes, periods, slashes, and leading zeros are kept by default.
+    </s-paragraph>
+    <s-paragraph>
+      You can optionally remove leading zeros and/or dashes when you save a supplier mapping.
+      Those choices apply only to matching; the original CSV SKU stays unchanged for display and reports.
+    </s-paragraph>
+  </s-stack>
+</s-section>
+
+<s-section heading="Mapping reuse">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>
+      When a new file’s header structure matches a saved supplier template (fingerprint match),
+      Stock Mapper reuses that mapping and continues to preview.
+    </s-paragraph>
+    <s-paragraph>
+      If headers differ, you confirm mapping again. You can always open Change mapping to edit
+      columns or normalization options.
+    </s-paragraph>
+  </s-stack>
+</s-section>
+
+<s-section heading="Inventory location">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>
+      Choose one active Shopify location for all previews and applies. Apply stays blocked until a
+      location is selected. Fulfillment-service and inactive locations are not offered.
+    </s-paragraph>
+    <s-button href="<%= settings_location_path %>" variant="secondary">Set location</s-button>
+  </s-stack>
+</s-section>
+
+<s-section heading="Conflicts">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>
+      Applies use Shopify compare-and-swap against the quantity saved at preview time.
+      If inventory changed in Shopify since preview, that row is recorded as a conflict.
+    </s-paragraph>
+    <s-paragraph>
+      Conflicts are not retried automatically. Build a fresh preview, then apply again.
+    </s-paragraph>
+  </s-stack>
+</s-section>
+
+<s-section heading="Exceptions report">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>
+      After apply, download the exceptions report for unmatched, ambiguous, invalid, conflict,
+      failed, skipped, and relevant reconciled rows. Each line includes the original CSV row number,
+      SKU, quantity, status, and reason.
+    </s-paragraph>
+    <s-paragraph>
+      You can also download the full sync log for that apply, including per-row outcomes.
+    </s-paragraph>
+  </s-stack>
+</s-section>
+
+<s-section heading="Data we store and retention">
+  <s-stack direction="block" gap="base">
+    <s-paragraph>
+      Uploaded CSV files and staged import rows are kept for 30 days after the last meaningful
+      activity on that import (opening, mapping, applying, or downloading a report).
+    </s-paragraph>
+    <s-paragraph>
+      Sync logs and sync log rows are kept for up to 12 months from creation.
+    </s-paragraph>
+    <s-paragraph>
+      Supplier mappings, your selected location, and the shop SKU index stay while the app is useful
+      for the merchant.
+    </s-paragraph>
+    <s-paragraph>
+      If you uninstall the app, Shopify credentials are cleared and inventory writes stop, but
+      operational data is retained until Shopify sends a shop redact request. Existing 30-day and
+      12-month clocks keep running after uninstall.
+    </s-paragraph>
+    <s-paragraph>
+      On shop redact, Stock Mapper deletes remaining shop-scoped data and stored files, including
+      sync logs.
+    </s-paragraph>
+  </s-stack>
+</s-section>
