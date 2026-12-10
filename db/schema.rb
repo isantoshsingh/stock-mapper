@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_115000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -121,6 +121,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_115000) do
     t.index ["shop_id"], name: "index_imports_on_shop_id"
     t.index ["sku_index_refresh_id"], name: "index_imports_on_sku_index_refresh_id"
     t.index ["supplier_mapping_id"], name: "index_imports_on_supplier_mapping_id"
+  end
+
+  create_table "processed_webhooks", force: :cascade do |t|
+    t.string "webhook_id", null: false
+    t.string "topic", null: false
+    t.string "shop_domain", null: false
+    t.datetime "created_at", null: false
+    t.index ["webhook_id"], name: "index_processed_webhooks_on_webhook_id", unique: true
   end
 
   create_table "shop_settings", force: :cascade do |t|

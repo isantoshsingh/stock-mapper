@@ -10,8 +10,10 @@ module Shops
     def call
       return if @shop.nil?
 
+      domain = @shop.shopify_domain
       ActiveRecord::Base.transaction do
         purge_uploads!
+        ProcessedWebhook.forget_shop!(domain)
         @shop.destroy!
       end
     end

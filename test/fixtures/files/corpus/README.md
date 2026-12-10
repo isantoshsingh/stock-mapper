@@ -6,6 +6,6 @@ Applicable automated cases for Gate B: **1–28 and 31–34**.
 |---|---|
 | 27 | **N/A** — mutation batch size is 1; mixed multi-row batch semantics are not exercised |
 | 29 | Covered by `Imports::ExpiredCsvPurger` / `Imports::PurgeExpiredCsvJob` (+ sync-log purge) |
-| 30 | **Gate C deferred** — full webhook registration hard-suite beyond uninstall/redact jobs |
+| 30 | Covered by `ShopifyApp::WebhooksControllerTest` + `ProcessedWebhook` dedupe |
 
 Expected outcomes are asserted in `test/corpus/gate_b_corpus_test.rb` and related unit tests.

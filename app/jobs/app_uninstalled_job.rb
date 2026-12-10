@@ -1,13 +1,10 @@
 # frozen_string_literal: true
 
-class AppUninstalledJob < ActiveJob::Base
+class AppUninstalledJob < ApplicationJob
   extend ShopifyAPI::Webhooks::WebhookHandler
+  include ShopifyWebhookJob
 
-  def self.handle(topic:, shop:, body:, webhook_id:, api_version:)
-    perform_later(topic: topic, shop_domain: shop, webhook: body)
-  end
-
-  def perform(topic:, shop_domain:, webhook:)
+  def perform(topic:, shop_domain:, webhook:, webhook_id: nil)
     shop = Shop.find_by(shopify_domain: shop_domain)
 
     if shop.nil?
@@ -15,7 +12,7 @@ class AppUninstalledJob < ActiveJob::Base
       return
     end
 
-    logger.info("#{self.class} started for shop '#{shop_domain}'")
+    logger.info("#{self.class} started for shop '#{shop_domain}' webhook_id=#{webhook_id}")
     shop.mark_uninstalled!
   end
 end
