@@ -38,6 +38,12 @@ class ImportsApplyControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, "Apply #{@import.eligible_count} updates"
     assert_includes @response.body, 'name="confirm_apply"'
     assert_not_includes @response.body, 'type="checkbox" name="confirm_apply"'
+    # Primary confirm must remain a real submit (Polaris drops submit when commandFor is set).
+    assert_match(%r{slot="primary-action"[^>]*type="submit"}m, @response.body)
+    primary = @response.body[%r{<s-button[^>]*slot="primary-action"[^>]*>}m]
+    assert_not_nil primary
+    assert_not_includes primary, "commandFor"
+    assert_not_includes primary, 'command="--hide"'
   end
 
   test "apply enqueues job when confirmed" do

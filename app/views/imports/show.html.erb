@@ -199,12 +199,11 @@
           <s-paragraph>
             Writes use compare-and-swap against the saved preview quantities. Conflicts require a fresh preview.
           </s-paragraph>
+          <%# Do not set commandFor/command on the submit action: Polaris ignores type="submit" when commands are present. %>
           <s-button
             slot="primary-action"
             type="submit"
             variant="primary"
-            commandFor="apply-confirm-modal"
-            command="--hide"
           >
             Apply <%= @import.eligible_count %> updates
           </s-button>
